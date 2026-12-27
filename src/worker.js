@@ -2,9 +2,9 @@
 // under /api/ goes to one Tracker object, which holds the data and does the
 // searching. Its alarm wakes it up to check tracked trips.
 import { DurableObject } from 'cloudflare:workers';
-import { ApiError, searchFares } from './duffel.js';
-import { readOffer, readQuery, readSettings, readTrip } from './input.js';
-import { bestFare, dateIn, hasLeft, nextCheck } from './trips.js';
+import { readFilters, readMiles, readOffer, readQuery, readSettings, readTrip } from './input.js';
+import { ApiError, createSerpApi, publicFlight } from './serpapi.js';
+import { checkTrip, dateIn, hasLeft, nextCheck, priceFlight, rankFlights } from './trips.js';
 
 const MIN_PASSWORD = 10;
 const SESSION_DAYS = 90;
@@ -20,6 +20,11 @@ const sameText = async (a, b) => {
 };
 
 export class Tracker extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.api = createSerpApi({ spend: () => this.spend(), base: env.SERPAPI_BASE });
+  }
+
   get(key, fallback) {
     return this.ctx.storage.get(key).then((v) => v ?? fallback);
   }
@@ -29,7 +34,7 @@ export class Tracker extends DurableObject {
   }
 
   settings() {
-    return this.get('settings', { apiKey: '', cap: 300 });
+    return this.get('settings', { cap: 250 });
   }
 
   async trips() {
@@ -79,17 +84,16 @@ export class Tracker extends DurableObject {
     return usage.month === dateIn('UTC').slice(0, 7) ? usage.count : 0;
   }
 
-  async search(query) {
-    const { apiKey, cap } = await this.settings();
-    if (!apiKey) throw new ApiError('Add your Duffel key in Settings first.', 400);
+  // Counts one search against the monthly limit, then hands over the key.
+  async spend() {
+    const { serpApiKey, cap } = await this.settings();
+    if (!serpApiKey) throw new ApiError('Add your SerpApi key in Settings first.', 400);
     const count = await this.used();
     if (count >= cap) {
       throw new ApiError(`You've reached your limit of ${cap} searches this month. You can raise it in Settings.`, 429);
     }
     await this.put('usage', { month: dateIn('UTC').slice(0, 7), count: count + 1 });
-    const results = await searchFares(query, { key: apiKey, base: this.env.DUFFEL_BASE });
-    if (results.currency) await this.put('currency', results.currency);
-    return results;
+    return serpApiKey;
   }
 
   async alarm() {
@@ -100,9 +104,7 @@ export class Tracker extends DurableObject {
       const entry = { at: Date.now() };
       let error = null;
       try {
-        const results = await this.search(trip.query);
-        entry.best = bestFare(results, trip, await this.get('offers', []), dateIn(trip.timeZone));
-        entry.live = results.live;
+        entry.best = await checkTrip(this.api, trip, await this.get('offers', []), dateIn(trip.timeZone));
       } catch (err) {
         if (!(err instanceof ApiError)) console.error(err);
         error = err instanceof ApiError ? err.message : 'The check failed unexpectedly.';
@@ -127,12 +129,11 @@ export class Tracker extends DurableObject {
   /* ---------- Requests from the page ---------- */
 
   async state() {
-    const { apiKey, cap } = await this.settings();
+    const { serpApiKey, cap } = await this.settings();
     return {
-      hasKey: Boolean(apiKey),
+      hasKey: Boolean(serpApiKey),
       cap,
       used: await this.used(),
-      currency: await this.get('currency', null),
       offers: await this.get('offers', []),
       trips: (await this.trips()).map((t) => ({ ...t, ended: hasLeft(t) })),
     };
@@ -146,7 +147,23 @@ export class Tracker extends DurableObject {
         await this.put('settings', readSettings(body, await this.settings()));
         return this.state();
       case 'POST /api/search':
-        return { ...(await this.search(readQuery(body.query))), used: await this.used() };
+        return {
+          flights: rankFlights(await this.api.outbound(readQuery(body.query)), readMiles(body.miles)).map(publicFlight),
+          used: await this.used(),
+        };
+      case 'POST /api/price': {
+        const { flight, returnFlight } = body;
+        if (!flight?.token || !Array.isArray(flight.segments)) throw new ApiError('Choose a flight to check.', 400);
+        const { returns, back, sellers } = await priceFlight(
+          this.api, readQuery(body.query), flight, readFilters(body.filters), returnFlight ?? null,
+        );
+        return {
+          returns: returns && returns.map(publicFlight),
+          back: back && publicFlight(back),
+          sellers,
+          used: await this.used(),
+        };
+      }
       case 'POST /api/offers':
         await this.put('offers', [...(await this.get('offers', [])), readOffer(body)]);
         return this.state();

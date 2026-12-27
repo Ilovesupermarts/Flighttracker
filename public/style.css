@@ -117,8 +117,11 @@ legend + * { clear: both; }
 .sellers .off { color: var(--saving); }
 .sellers .off small, .sellers td small { display: block; color: var(--ink-2); font-size: 0.8125rem; }
 .sellers .pay { font-weight: 700; font-size: 1.125rem; white-space: nowrap; }
-.trip-price { display: flex; align-items: end; gap: 12px; }
-.trip-price .field { flex: 0 1 200px; }
+.sellers input.exact[type] { width: 116px; min-height: 40px; text-align: right; appearance: textfield; }
+.sellers input.exact::-webkit-inner-spin-button { display: none; }
+.sellers td { white-space: nowrap; }
+.sellers form { margin: 0; }
+.sellers button { min-height: 40px; white-space: nowrap; }
 .link { display: inline-flex; align-items: center; min-height: 44px; white-space: nowrap; }
 #fare-note { margin-bottom: 12px; }
 .tag { font-size: 0.8125rem; color: var(--ink-2); display: block; }
@@ -168,4 +171,5 @@ legend + * { clear: both; }
   .sellers td:first-child { font-weight: 600; }
   .sellers .tag { font-weight: 400; }
   .sellers td.none { display: none; }
+  .sellers form, .sellers button { width: 100%; }
 }

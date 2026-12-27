@@ -2,7 +2,7 @@
   "name": "flighttracker",
   "version": "0.2.0",
   "private": true,
-  "description": "Private flight price tracker for airline fares, with Cathay miles and discount codes applied",
+  "description": "Private flight price tracker for airline websites and Trip.com, with Cathay miles and discount codes applied",
   "type": "module",
   "engines": {
     "node": ">=22.19.0"

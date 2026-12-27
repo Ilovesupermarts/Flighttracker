@@ -1,5 +1,5 @@
 // Checks everything the browser sends before it is used or stored.
-import { ApiError } from './duffel.js';
+import { ApiError } from './serpapi.js';
 
 const bad = (message) => new ApiError(message, 400);
 const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v ?? '') && !Number.isNaN(Date.parse(v));
@@ -11,15 +11,17 @@ const amount = (v) => {
 
 export function readQuery(q = {}) {
   const query = {
-    from: text(q.from, 3).toUpperCase(),
-    to: text(q.to, 3).toUpperCase(),
+    from: text(q.from, 40).toUpperCase(),
+    to: text(q.to, 40).toUpperCase(),
     depart: q.depart,
     return: q.return || null,
     adults: Math.trunc(Number(q.adults)) || 1,
     cabin: q.cabin,
+    currency: text(q.currency, 3).toUpperCase(),
+    country: text(q.country, 2).toLowerCase(),
   };
-  const airport = /^[A-Z]{3}$/;
-  if (!airport.test(query.from) || !airport.test(query.to)) throw bad('Choose where you fly from and to.');
+  const airports = /^[A-Z]{3}(,[A-Z]{3})*$/;
+  if (!airports.test(query.from) || !airports.test(query.to)) throw bad('Choose where you fly from and to.');
   if (query.from === query.to) throw bad('The start and destination are the same.');
   if (!isDate(query.depart)) throw bad('Choose a departure date.');
   // The server runs on UTC, so allow a day for travellers behind it.
@@ -28,17 +30,23 @@ export function readQuery(q = {}) {
   if (query.return && query.return < query.depart) throw bad('The return date is before the departure date.');
   if (query.adults < 1 || query.adults > 9) throw bad('Travellers must be between 1 and 9.');
   if (!['economy', 'premium', 'business', 'first'].includes(query.cabin)) throw bad('Choose a cabin.');
+  if (!/^[A-Z]{3}$/.test(query.currency) || !/^[a-z]{2}$/.test(query.country)) {
+    throw bad('Choose a currency and country.');
+  }
   return query;
 }
 
-function readFilters(f = {}) {
+export function readFilters(f = {}) {
   const list = (v) => (Array.isArray(v) ? v.slice(0, 200) : []);
   return {
     hiddenAirlines: list(f.hiddenAirlines).map((a) => ({ code: text(a?.code, 3), name: text(a?.name) })),
     hiddenTimes: list(f.hiddenTimes).map((v) => text(v, 20)),
+    hiddenSellers: list(f.hiddenSellers).map((v) => text(v, 20)),
     maxStops: f.maxStops == null ? null : Math.max(0, Math.trunc(Number(f.maxStops)) || 0),
   };
 }
+
+export const readMiles = (m) => ({ balance: amount(m?.balance), per1000: amount(m?.per1000) });
 
 function readTimeZone(v) {
   try {
@@ -53,8 +61,9 @@ export const readTrip = (body) => ({
   query: readQuery(body.query),
   filters: readFilters(body.filters),
   label: text(body.label, 120),
-  miles: { balance: amount(body.miles?.balance), per1000: amount(body.miles?.per1000) },
+  miles: readMiles(body.miles),
   target: amount(body.target),
+  depth: [1, 3, 5].includes(Number(body.depth)) ? Number(body.depth) : 3,
   everyDays: [1, 3, 7].includes(Number(body.everyDays)) ? Number(body.everyDays) : 1,
   timeZone: readTimeZone(body.timeZone),
   history: [],
@@ -88,8 +97,8 @@ export function readOffer(o = {}) {
 export function readSettings(body, current) {
   const next = { ...current };
   if (typeof body.apiKey === 'string' && body.apiKey.trim()) {
-    next.apiKey = text(body.apiKey, 300);
-    if (!/^duffel_(live|test)_/.test(next.apiKey)) throw bad('A Duffel key starts with duffel_live_ or duffel_test_.');
+    next.serpApiKey = text(body.apiKey, 200);
+    if (!/^[A-Za-z0-9]+$/.test(next.serpApiKey)) throw bad("That doesn't look like a SerpApi key. Copy it again from your SerpApi account.");
   }
   if (body.cap !== undefined) {
     next.cap = Math.trunc(Number(body.cap));
