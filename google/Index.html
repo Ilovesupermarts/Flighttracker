@@ -1,0 +1,1490 @@
+<!DOCTYPE html>
+<!-- Made by "npm run build". Change the files in src/ and page/ instead of this one. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Flighttracker</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f3f5f8;
+  --surface: #ffffff;
+  --ink: #18202b;
+  --ink-2: #566173;
+  --line: #d9dfe7;
+  --control: #8793a5;
+  --accent: #1f66bf;
+  --accent-ink: #ffffff;
+  --wash: #e8f0fb;
+  --saving: #006c10;
+  --alert: #a32324;
+  --alert-wash: #fdecec;
+  --series: #257de0;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #10141a;
+    --surface: #191919;
+    --ink: #eceff3;
+    --ink-2: #a2acba;
+    --line: #333a44;
+    --control: #6c788a;
+    --accent: #6aabf1;
+    --accent-ink: #0d1520;
+    --wash: #1c2b3e;
+    --saving: #57cf69;
+    --alert: #ff9c9c;
+    --alert-wash: #3a1d1e;
+    --series: #338ced;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+a { color: var(--accent); }
+h1, h2, h3, p, ol { margin: 0; }
+h1 { font-size: 1.125rem; }
+h2 { font-size: 1.5rem; line-height: 1.25; }
+h3 { font-size: 1.0625rem; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.top {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 32px;
+  padding: 8px 24px; background: var(--surface); border-bottom: 1px solid var(--line);
+}
+nav { display: flex; flex-wrap: wrap; gap: 0 20px; }
+
+main { max-width: 1120px; margin: 0 auto; padding: 24px; }
+.view { display: grid; gap: 16px; }
+.view > * { min-width: 0; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 20px; display: grid; gap: 16px; }
+.notice { padding: 12px 16px; margin-bottom: 16px; border-radius: 8px; background: var(--alert-wash); color: var(--alert); }
+.hint { color: var(--ink-2); font-size: 0.875rem; max-width: 72ch; }
+
+.field { display: grid; gap: 4px; align-content: end; font-size: 0.875rem; color: var(--ink-2); min-width: 0; }
+input:not([type=checkbox], [type=radio]), select {
+  width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; font: inherit; font-size: 1rem;
+  color: var(--ink); background: var(--surface); border: 1px solid var(--control); border-radius: 6px;
+}
+.unit { display: flex; align-items: center; gap: 8px; }
+.unit select { width: auto; }
+.route { display: grid; gap: 12px; grid-template-columns: minmax(0, 1.4fr) auto minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); align-items: end; }
+.details { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+#offer-form .details { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.narrow { max-width: 480px; width: 100%; }
+.check { display: flex; gap: 10px; align-items: center; min-height: 32px; }
+.check input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); flex: none; }
+.check .count { margin-left: auto; color: var(--ink-2); font-size: 0.875rem; }
+
+button { font: inherit; min-height: 44px; padding: 8px 16px; border-radius: 6px; cursor: pointer; justify-self: start; border: 1px solid transparent; }
+button:disabled { cursor: default; opacity: 0.6; }
+nav button { padding: 10px 0; color: var(--ink-2); background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; }
+nav button:hover { color: var(--ink); }
+nav button[aria-current] { color: var(--ink); border-color: var(--accent); font-weight: 600; }
+.primary { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.primary:hover:enabled { filter: brightness(1.08); }
+.secondary { background: var(--surface); color: var(--accent); border-color: var(--control); }
+.secondary:hover:enabled { background: var(--wash); }
+.quiet { background: none; color: var(--accent); padding: 8px; }
+.quiet:hover:enabled { background: var(--wash); }
+
+.results { display: grid; gap: 24px; grid-template-columns: 230px minmax(0, 1fr); align-items: start; margin-top: 8px; }
+.results.stale { opacity: 0.5; }
+.results-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; margin-bottom: 12px; }
+#track-form { margin-bottom: 12px; }
+#more { margin-top: 12px; }
+.filters summary { font-weight: 600; padding: 10px 0; cursor: pointer; }
+fieldset { border: 0; border-top: 1px solid var(--line); margin: 0; padding: 12px 0; min-width: 0; }
+legend { float: left; width: 100%; padding: 0; font-weight: 600; font-size: 0.875rem; margin-bottom: 4px; }
+legend + * { clear: both; }
+
+.flights { list-style: none; padding: 0; display: grid; gap: 12px; }
+.flight { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; display: grid; gap: 12px; }
+.legs { display: grid; gap: 12px; }
+.leg { display: grid; grid-template-columns: 170px minmax(0, 1fr) auto; gap: 2px 16px; align-items: baseline; }
+.leg .times { font-weight: 600; font-size: 1.0625rem; }
+.leg .muted, .muted { color: var(--ink-2); font-size: 0.875rem; }
+.leg .stops { text-align: right; }
+.change-return { max-width: 440px; }
+
+.sellers { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.sellers th { font-weight: 400; font-size: 0.875rem; color: var(--ink-2); text-align: right; padding: 8px 0 4px 12px; border-top: 1px solid var(--line); }
+.sellers td { text-align: right; padding: 8px 0 8px 12px; vertical-align: baseline; }
+.sellers th:first-child, .sellers td:first-child { text-align: left; padding-left: 0; }
+.sellers tr + tr td { border-top: 1px solid var(--line); }
+.sellers .off { color: var(--saving); }
+.sellers .off small, .sellers td small { display: block; color: var(--ink-2); font-size: 0.8125rem; }
+.sellers .pay { font-weight: 700; font-size: 1.125rem; white-space: nowrap; }
+.sellers input.exact[type] { width: 116px; min-height: 40px; text-align: right; appearance: textfield; }
+.sellers input.exact::-webkit-inner-spin-button { display: none; }
+.sellers td { white-space: nowrap; }
+.sellers form { margin: 0; }
+.sellers button { min-height: 40px; white-space: nowrap; }
+.link { display: inline-flex; align-items: center; min-height: 44px; white-space: nowrap; }
+#fare-note { margin-bottom: 12px; }
+.tag { font-size: 0.8125rem; color: var(--ink-2); display: block; }
+
+.trip { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 20px; display: grid; gap: 12px; margin-bottom: 16px; }
+.trip-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; }
+.trip .now { font-size: 1.75rem; font-weight: 650; line-height: 1.2; }
+.trip .met { color: var(--saving); font-weight: 600; }
+.trip .failed { color: var(--alert); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; overflow: visible; }
+.chart text { fill: var(--ink-2); font-size: 12px; }
+.chart .over { stroke: var(--surface); stroke-width: 5px; stroke-linejoin: round; paint-order: stroke; }
+.chart .end { fill: var(--ink); font-weight: 600; }
+.tip { position: absolute; top: 0; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; font-size: 0.875rem; box-shadow: 0 2px 8px rgb(0 0 0 / 0.12); white-space: nowrap; }
+.tip strong { display: block; font-size: 1rem; }
+.scroll { overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
+.table th, .table td { text-align: left; padding: 8px 16px 8px 0; border-bottom: 1px solid var(--line); vertical-align: baseline; }
+.table th { color: var(--ink-2); font-weight: 400; font-size: 0.875rem; }
+.table .num { font-variant-numeric: tabular-nums; }
+.expired { color: var(--ink-2); }
+
+@media (max-width: 820px) {
+  main { padding: 16px; }
+  .top { padding: 8px 16px; }
+  nav { gap: 0 16px; }
+  .route { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .route > .field:nth-of-type(-n + 2) { grid-column: 1 / -1; }
+  #swap { grid-column: 1 / -1; justify-self: center; margin: -8px 0; }
+  .details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .results { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .primary { width: 100%; }
+}
+@media (max-width: 560px) {
+  #offer-form .details { grid-template-columns: minmax(0, 1fr); }
+  .panel, .flight, .trip { padding: 16px; }
+  .leg { grid-template-columns: minmax(0, 1fr) auto; }
+  .leg .names { grid-column: 1 / -1; grid-row: 2; }
+  /* Each seller becomes its own small receipt. */
+  .sellers thead { display: none; }
+  .sellers, .sellers tbody { display: block; }
+  .sellers tr { display: grid; border-top: 1px solid var(--line); padding: 8px 0; }
+  .sellers tr + tr td { border: 0; }
+  .sellers td { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 4px 0; }
+  .sellers td[data-label]::before { content: attr(data-label); color: var(--ink-2); font-size: 0.875rem; font-weight: 400; text-align: left; }
+  .sellers td:first-child { font-weight: 600; }
+  .sellers .tag { font-weight: 400; }
+  .sellers td.none { display: none; }
+  .sellers form, .sellers button { width: 100%; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Flighttracker</h1>
+  <nav id="nav" aria-label="Main" hidden>
+    <button type="button" data-view="search">Search</button>
+    <button type="button" data-view="tracked">Tracked</button>
+    <button type="button" data-view="codes">Codes</button>
+    <button type="button" data-view="settings">Settings</button>
+  </nav>
+</header>
+
+<main>
+  <p id="notice" class="notice" role="alert" hidden></p>
+  <p id="loading" class="hint">Loading your trips…</p>
+
+  <section id="search" class="view" hidden>
+    <form id="search-form" class="panel" novalidate>
+      <div class="route">
+        <label class="field">From
+          <input id="from" list="places" autocomplete="off" placeholder="City or airport code">
+        </label>
+        <button type="button" id="swap" class="quiet" aria-label="Swap From and To">⇄</button>
+        <label class="field">To
+          <input id="to" list="places" autocomplete="off" placeholder="City or airport code">
+        </label>
+        <label class="field">Depart <input id="depart" type="date"></label>
+        <label class="field">Return, if any <input id="return" type="date"></label>
+      </div>
+      <div class="details">
+        <label class="field">Travellers <input id="adults" type="number" min="1" max="9" value="1"></label>
+        <label class="field">Cabin
+          <select id="cabin">
+            <option value="economy">Economy</option>
+            <option value="premium">Premium economy</option>
+            <option value="business">Business</option>
+            <option value="first">First</option>
+          </select>
+        </label>
+        <label class="field">Buying from <select id="country"></select></label>
+        <label class="field">Currency <select id="currency"></select></label>
+        <label class="field">Cathay miles to use
+          <input id="miles" type="number" min="0" step="1000" placeholder="0" inputmode="numeric">
+        </label>
+        <label class="field">1,000 miles take off
+          <span class="unit"><input id="per1000" type="number" min="0" step="any" inputmode="decimal" aria-describedby="miles-note"><span id="per1000-unit"></span></span>
+        </label>
+      </div>
+      <p id="miles-note" class="hint"></p>
+      <button class="primary" id="go">Search flights</button>
+    </form>
+    <datalist id="places"></datalist>
+
+    <div id="results" class="results" hidden>
+      <details class="filters" id="filters" open>
+        <summary>Filters</summary>
+        <div id="filter-body"></div>
+      </details>
+      <div>
+        <div class="results-head">
+          <p id="summary" aria-live="polite"></p>
+          <button type="button" id="track" class="secondary">Track this trip</button>
+        </div>
+        <form id="track-form" class="panel" hidden></form>
+        <p class="hint" id="fare-note">Searched <span id="searched-at"></span>. Only prices from airline websites and Trip.com are shown, as listed on Google Flights. If a booking page shows a different price, enter it and your codes and miles come off that instead.</p>
+        <ol id="flights" class="flights"></ol>
+        <button type="button" id="more" class="secondary" hidden></button>
+      </div>
+    </div>
+  </section>
+
+  <section id="tracked" class="view" hidden>
+    <h2>Tracked trips</h2>
+    <p class="hint">Trips are checked automatically, even when this page is closed, and you get an email when one reaches your target price. Checks cover airline websites and Trip.com.</p>
+    <div id="trips"></div>
+  </section>
+
+  <section id="codes" class="view" hidden>
+    <h2>Discount codes</h2>
+    <p class="hint">Add codes you can use without a particular bank card. Each price then uses whichever single code saves the most, until it expires.</p>
+    <p class="hint">Look for current codes on <a href="https://www.trip.com/hot/flight-deals/" target="_blank" rel="noopener noreferrer">Trip.com's flight deals page</a> and each airline's own offers page. Sale fares need no code, so they're already in the prices shown.</p>
+    <div id="offer-list"></div>
+    <form id="offer-form" class="panel" novalidate>
+      <h3>Add a code</h3>
+      <div class="details">
+        <label class="field">Code <input name="code" autocomplete="off"></label>
+        <label class="field">Works on
+          <input name="seller" list="sellers" autocomplete="off" placeholder="Trip.com or an airline">
+        </label>
+        <label class="field">Takes off
+          <span class="unit"><input name="value" type="number" min="0" step="any" inputmode="decimal">
+          <select name="type" aria-label="Percent or amount"><option value="percent">%</option><option value="fixed">amount</option></select></span>
+        </label>
+        <label class="field">Expires <input name="expires" type="date"></label>
+        <label class="field">Minimum spend, if any <input name="minSpend" type="number" min="0" step="any" inputmode="decimal"></label>
+        <label class="field">Most it can take off, if capped <input name="maxDiscount" type="number" min="0" step="any" inputmode="decimal"></label>
+        <label class="field">Currency of these amounts <select name="currency"></select></label>
+        <label class="field">Only for flights on, if limited <input name="onlyAirline" list="airlines" autocomplete="off" placeholder="Any airline"></label>
+      </div>
+      <label class="check"><input type="checkbox" name="withMiles"> Can be combined with Cathay miles</label>
+      <button class="primary">Add code</button>
+    </form>
+    <datalist id="sellers"></datalist>
+    <datalist id="airlines"></datalist>
+  </section>
+
+  <section id="settings" class="view" hidden>
+    <h2>Settings</h2>
+    <form id="settings-form" class="panel narrow" novalidate>
+      <label class="field">SerpApi key
+        <input id="api-key" type="password" autocomplete="off">
+      </label>
+      <p class="hint">Prices come from Google Flights through SerpApi. Get a key at <a href="https://serpapi.com/" target="_blank" rel="noopener noreferrer">serpapi.com</a>. It isn't shown again after you save it.</p>
+      <label class="field">Most searches to use each month
+        <input id="cap" type="number" min="1" step="1">
+      </label>
+      <p class="hint" id="usage"></p>
+      <button class="primary">Save settings</button>
+    </form>
+  </section>
+</main>
+<script>
+(() => {
+  var MIN_MILES = 5e3;
+  var round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+  function nameKey(name = "") {
+    return String(name).toLowerCase().replace(/\s+(airways|airlines|air lines)\s*$/, "").replace(/[^\p{L}\p{N}]/gu, "");
+  }
+  var isCathay = (seller) => seller.kind === "airline" && nameKey(seller.name) === "cathaypacific";
+  function offerApplies(offer, { price, currency, seller, airlineNames: airlineNames2 = [], today: today2 }) {
+    const sellerMatches = offer.seller === "trip.com" ? seller.kind === "trip" : seller.kind === "airline" && nameKey(offer.seller) === nameKey(seller.name);
+    if (!sellerMatches) return false;
+    if (offer.starts && today2 < offer.starts) return false;
+    if (offer.expires && today2 > offer.expires) return false;
+    const usesMoney = offer.type === "fixed" || offer.minSpend || offer.maxDiscount;
+    if (usesMoney && offer.currency !== currency) return false;
+    if (offer.minSpend && price < offer.minSpend) return false;
+    if (offer.onlyAirline && !airlineNames2.some((a) => nameKey(a) === nameKey(offer.onlyAirline))) {
+      return false;
+    }
+    return true;
+  }
+  function offerDiscount(offer, price) {
+    let off = offer.type === "percent" ? price * offer.value / 100 : offer.value;
+    if (offer.maxDiscount) off = Math.min(off, offer.maxDiscount);
+    return round2(Math.min(off, price));
+  }
+  function milesDiscount(price, { balance = 0, per1000 = 0 } = {}) {
+    if (!(balance >= MIN_MILES) || !(per1000 > 0) || !(price > 0)) return { miles: 0, off: 0 };
+    const miles = Math.min(Math.floor(balance), Math.ceil(price / per1000 * 1e3));
+    if (miles < MIN_MILES) return { miles: 0, off: 0 };
+    return { miles, off: round2(Math.min(price, miles * per1000 / 1e3)) };
+  }
+  function finalPrice({ price, currency, seller, airlineNames: airlineNames2, offers = [], miles, today: today2 }) {
+    const usable = offers.filter(
+      (o) => offerApplies(o, { price, currency, seller, airlineNames: airlineNames2, today: today2 })
+    );
+    const cathay = isCathay(seller);
+    let best = { cash: price, code: null, codeOff: 0, miles: 0, milesOff: 0, final: price };
+    for (const offer of [null, ...usable]) {
+      const codeOff = offer ? offerDiscount(offer, price) : 0;
+      const afterCode = round2(price - codeOff);
+      const tries = [{ miles: 0, off: 0 }];
+      if (cathay && (!offer || offer.withMiles)) tries.push(milesDiscount(afterCode, miles));
+      for (const m of tries) {
+        const final = round2(afterCode - m.off);
+        if (final < best.final) {
+          best = {
+            cash: price,
+            code: offer ? offer.code : null,
+            codeOff,
+            miles: m.miles,
+            milesOff: m.off,
+            final
+          };
+        }
+      }
+    }
+    return best;
+  }
+  var TIME_BANDS = [
+    { id: "night", label: "Midnight to 6am", from: 0, to: 6 },
+    { id: "morning", label: "6am to noon", from: 6, to: 12 },
+    { id: "afternoon", label: "Noon to 6pm", from: 12, to: 18 },
+    { id: "evening", label: "6pm to midnight", from: 18, to: 24 }
+  ];
+  function timeBand(depart) {
+    var _a, _b;
+    const hour = Number(String(depart).slice(11, 13));
+    return (_b = (_a = TIME_BANDS.find((b) => hour >= b.from && hour < b.to)) == null ? void 0 : _a.id) != null ? _b : null;
+  }
+  var usesHiddenAirline = (flight, hidden = []) => flight.segments.some(
+    (s) => hidden.some(
+      (h2) => h2.code === s.code || s.operator && nameKey(s.operator).startsWith(nameKey(h2.name))
+    )
+  );
+  function passesFilters(flight, filters2 = {}, { ignoreTimes = false } = {}) {
+    var _a;
+    if (usesHiddenAirline(flight, filters2.hiddenAirlines)) return false;
+    if (filters2.maxStops != null && flight.stops > filters2.maxStops) return false;
+    if (!ignoreTimes && ((_a = filters2.hiddenTimes) == null ? void 0 : _a.includes(timeBand(flight.depart)))) return false;
+    return true;
+  }
+  function sellerAllowed(seller, filters2 = {}) {
+    var _a, _b;
+    if ((_a = filters2.hiddenSellers) == null ? void 0 : _a.includes(seller.kind)) return false;
+    return !((_b = filters2.hiddenAirlines) != null ? _b : []).some(
+      (h2) => seller.kind === "airline" && nameKey(h2.name) === nameKey(seller.name)
+    );
+  }
+  var airlineNames = (...flights) => [
+    ...new Set(flights.filter(Boolean).flatMap((f) => f.segments.map((s) => s.airline)))
+  ];
+  var thousands = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ",");
+  function money(value, currency) {
+    const [whole, cents] = Math.abs(value).toFixed(2).split(".");
+    return `${value < 0 ? "\u2212" : ""}${currency} ${thousands(whole)}${cents === "00" ? "" : `.${cents}`}`;
+  }
+  var howPriced = (best, currency) => [
+    `Fare ${money(best.cash, currency)}`,
+    best.code && `code ${best.code} \u2212${money(best.codeOff, currency)}`,
+    best.miles > 0 && `${thousands(best.miles)} miles \u2212${money(best.milesOff, currency)}`
+  ].filter(Boolean).join(", ");
+  var LIST = `
+Hong Kong|HKG
+Singapore|SIN
+Tokyo, all airports|HND,NRT
+Tokyo Haneda|HND
+Tokyo Narita|NRT
+Osaka Kansai|KIX
+Nagoya|NGO
+Fukuoka|FUK
+Sapporo|CTS
+Okinawa|OKA
+Seoul, all airports|ICN,GMP
+Seoul Incheon|ICN
+Busan|PUS
+Jeju|CJU
+Taipei|TPE
+Kaohsiung|KHH
+Taichung|RMQ
+Macau|MFM
+Shanghai, all airports|PVG,SHA
+Shanghai Pudong|PVG
+Beijing, all airports|PEK,PKX
+Beijing Capital|PEK
+Guangzhou|CAN
+Shenzhen|SZX
+Chengdu|TFU
+Hangzhou|HGH
+Xiamen|XMN
+Bangkok, all airports|BKK,DMK
+Bangkok Suvarnabhumi|BKK
+Bangkok Don Mueang|DMK
+Phuket|HKT
+Chiang Mai|CNX
+Krabi|KBV
+Koh Samui|USM
+Kuala Lumpur|KUL
+Penang|PEN
+Kota Kinabalu|BKI
+Langkawi|LGK
+Johor Bahru|JHB
+Jakarta|CGK
+Bali Denpasar|DPS
+Surabaya|SUB
+Manila|MNL
+Cebu|CEB
+Clark|CRK
+Hanoi|HAN
+Ho Chi Minh City|SGN
+Da Nang|DAD
+Phu Quoc|PQC
+Phnom Penh|PNH
+Yangon|RGN
+Colombo|CMB
+Male|MLE
+Kathmandu|KTM
+Dhaka|DAC
+Delhi|DEL
+Mumbai|BOM
+Bengaluru|BLR
+Chennai|MAA
+Hyderabad|HYD
+Kolkata|CCU
+Dubai|DXB
+Abu Dhabi|AUH
+Doha|DOH
+Riyadh|RUH
+Jeddah|JED
+Tel Aviv|TLV
+Istanbul|IST
+Cairo|CAI
+Nairobi|NBO
+Johannesburg|JNB
+Cape Town|CPT
+Mauritius|MRU
+Sydney|SYD
+Melbourne|MEL
+Brisbane|BNE
+Perth|PER
+Adelaide|ADL
+Cairns|CNS
+Gold Coast|OOL
+Auckland|AKL
+Christchurch|CHC
+Queenstown|ZQN
+Fiji Nadi|NAN
+London, all airports|LHR,LGW,STN,LTN,LCY
+London Heathrow|LHR
+London Gatwick|LGW
+Manchester|MAN
+Edinburgh|EDI
+Dublin|DUB
+Paris, all airports|CDG,ORY
+Paris Charles de Gaulle|CDG
+Amsterdam|AMS
+Brussels|BRU
+Frankfurt|FRA
+Munich|MUC
+Berlin|BER
+Zurich|ZRH
+Geneva|GVA
+Vienna|VIE
+Prague|PRG
+Budapest|BUD
+Warsaw|WAW
+Copenhagen|CPH
+Stockholm|ARN
+Oslo|OSL
+Helsinki|HEL
+Reykjavik|KEF
+Milan|MXP
+Rome|FCO
+Venice|VCE
+Barcelona|BCN
+Madrid|MAD
+Lisbon|LIS
+Porto|OPO
+Athens|ATH
+New York, all airports|JFK,EWR,LGA
+New York JFK|JFK
+New York Newark|EWR
+Boston|BOS
+Washington Dulles|IAD
+Philadelphia|PHL
+Atlanta|ATL
+Miami|MIA
+Orlando|MCO
+Chicago O'Hare|ORD
+Detroit|DTW
+Minneapolis|MSP
+Dallas Fort Worth|DFW
+Houston|IAH
+Denver|DEN
+Las Vegas|LAS
+Phoenix|PHX
+Los Angeles|LAX
+San Diego|SAN
+San Francisco|SFO
+Seattle|SEA
+Portland|PDX
+Honolulu|HNL
+Vancouver|YVR
+Calgary|YYC
+Toronto|YYZ
+Montreal|YUL
+Mexico City|MEX
+Cancun|CUN
+Sao Paulo|GRU
+Rio de Janeiro|GIG
+Buenos Aires|EZE
+Santiago|SCL
+Lima|LIM
+Bogota|BOG
+`;
+  var PLACES = LIST.trim().split("\n").map((line) => {
+    const [name, codes] = line.split("|");
+    return { name, codes, label: codes.includes(",") ? name : `${name} (${codes})` };
+  });
+  function toAirports(typed) {
+    var _a, _b;
+    const value = typed.trim();
+    if (!value) return null;
+    const same = (a) => a.toLowerCase() === value.toLowerCase();
+    const exact = PLACES.find((p) => same(p.label) || same(p.name));
+    if (exact) return exact.codes;
+    const inBrackets = value.match(/\(([A-Za-z]{3})\)\s*$/);
+    if (inBrackets) return inBrackets[1].toUpperCase();
+    if (/^[A-Za-z]{3}$/.test(value)) return value.toUpperCase();
+    const starts = PLACES.filter((p) => p.name.toLowerCase().startsWith(value.toLowerCase()));
+    return (_b = (_a = starts[0]) == null ? void 0 : _a.codes) != null ? _b : null;
+  }
+  var MARKETS = [
+    { country: "hk", name: "Hong Kong", currency: "HKD", per1000: 39 },
+    { country: "sg", name: "Singapore", currency: "SGD", per1000: 6.6 },
+    { country: "my", name: "Malaysia", currency: "MYR", per1000: 21 },
+    { country: "tw", name: "Taiwan", currency: "TWD", per1000: 155 },
+    { country: "jp", name: "Japan", currency: "JPY", per1000: 750 },
+    { country: "kr", name: "South Korea", currency: "KRW", per1000: 7e3 },
+    { country: "th", name: "Thailand", currency: "THB", per1000: 165 },
+    { country: "ph", name: "Philippines", currency: "PHP", per1000: 290 },
+    { country: "in", name: "India", currency: "INR", per1000: 430 },
+    { country: "au", name: "Australia", currency: "AUD", per1000: 7.5 },
+    { country: "nz", name: "New Zealand", currency: "NZD", per1000: 8.5 },
+    { country: "gb", name: "United Kingdom", currency: "GBP", per1000: 3.8 },
+    { country: "de", name: "Germany", currency: "EUR", per1000: 4.4 },
+    { country: "us", name: "United States", currency: "USD", per1000: 5 },
+    { country: "ca", name: "Canada", currency: "CAD", per1000: 7 }
+  ];
+  var SITES = {
+    CX: "cathaypacific.com",
+    UO: "hkexpress.com",
+    HX: "hongkongairlines.com",
+    SQ: "singaporeair.com",
+    TR: "flyscoot.com",
+    JL: "jal.com",
+    NH: "ana.co.jp",
+    KE: "koreanair.com",
+    OZ: "flyasiana.com",
+    CI: "china-airlines.com",
+    BR: "evaair.com",
+    JX: "starlux-airlines.com",
+    MH: "malaysiaairlines.com",
+    AK: "airasia.com",
+    TG: "thaiairways.com",
+    VN: "vietnamairlines.com",
+    PR: "philippineairlines.com",
+    EK: "emirates.com",
+    QR: "qatarairways.com",
+    EY: "etihad.com",
+    TK: "turkishairlines.com",
+    BA: "britishairways.com",
+    VS: "virginatlantic.com",
+    LH: "lufthansa.com",
+    LX: "swiss.com",
+    OS: "austrian.com",
+    AF: "airfrance.com",
+    KL: "klm.com",
+    IB: "iberia.com",
+    AY: "finnair.com",
+    QF: "qantas.com",
+    JQ: "jetstar.com",
+    NZ: "airnewzealand.com",
+    UA: "united.com",
+    AA: "aa.com",
+    DL: "delta.com",
+    AC: "aircanada.com",
+    AI: "airindia.com"
+  };
+  var airlineSite = (code) => SITES[code] ? `https:/\/www.${SITES[code]}/` : null;
+  var NS = "http:/\/www.w3.org/2000/svg";
+  var HEIGHT = 190;
+  var M = { top: 16, right: 76, bottom: 26, left: 58 };
+  var el = (tag, attrs = {}, text) => {
+    const node = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    if (text != null) node.textContent = text;
+    return node;
+  };
+  function niceTicks(min, max, count = 4) {
+    const rough = (max - min || max || 1) / count;
+    const power = 10 ** Math.floor(Math.log10(rough));
+    const step = [1, 2, 5, 10].map((m) => m * power).find((s) => s >= rough);
+    const ticks = [];
+    const first = Math.floor(min / step);
+    for (let i = first; ; i += 1) {
+      ticks.push(i * step);
+      if (i * step >= max) return ticks;
+    }
+  }
+  function priceChart(points, { target, money: money2, day }) {
+    const box = document.createElement("div");
+    box.className = "chart";
+    const draw = () => {
+      const width = box.clientWidth;
+      if (!width) return;
+      const values = points.map((p) => p.value);
+      if (target) values.push(target);
+      const low = Math.min(...values);
+      const high = Math.max(...values);
+      const pad2 = (high - low || high * 0.1) * 0.1;
+      const ticks = niceTicks(Math.max(0, low - pad2), high + pad2);
+      const [t0, t1] = [points[0].at, points[points.length - 1].at];
+      const x = (t) => M.left + (t - t0) / (t1 - t0 || 1) * (width - M.left - M.right);
+      const y = (v) => M.top + (1 - (v - ticks[0]) / (ticks[ticks.length - 1] - ticks[0])) * (HEIGHT - M.top - M.bottom);
+      const svg = el("svg", { viewBox: `0 0 ${width} ${HEIGHT}`, height: HEIGHT, role: "img", tabindex: 0 });
+      const last = points[points.length - 1];
+      svg.setAttribute(
+        "aria-label",
+        `Lowest price from ${day(t0)} to ${day(t1)}. Latest ${money2(last.value)}. Use the arrow keys to read each check.`
+      );
+      for (const tick of ticks) {
+        svg.append(
+          el("line", { x1: M.left, x2: width - M.right, y1: y(tick), y2: y(tick), stroke: "var(--line)" }),
+          el("text", { x: M.left - 8, y: y(tick) + 4, "text-anchor": "end" }, tick.toLocaleString())
+        );
+      }
+      svg.append(
+        el("text", { x: M.left, y: HEIGHT - 6 }, day(t0)),
+        el("text", { x: width - M.right, y: HEIGHT - 6, "text-anchor": "end" }, day(t1))
+      );
+      if (target) {
+        svg.append(
+          el("line", { x1: M.left, x2: width - M.right, y1: y(target), y2: y(target), stroke: "var(--ink-2)", "stroke-width": 1.5, "stroke-dasharray": "6 4" })
+        );
+      }
+      svg.append(
+        el("path", {
+          d: points.map((p, i) => `${i ? "L" : "M"}${x(p.at)},${y(p.value)}`).join(""),
+          fill: "none",
+          stroke: "var(--series)",
+          "stroke-width": 2,
+          "stroke-linejoin": "round",
+          "stroke-linecap": "round"
+        }),
+        el("circle", { cx: x(last.at), cy: y(last.value), r: 5, fill: "var(--series)", stroke: "var(--surface)", "stroke-width": 2 }),
+        el("text", { class: "end", x: x(last.at) + 10, y: y(last.value) + 4 }, last.value.toLocaleString())
+      );
+      if (target) svg.append(el("text", { class: "over", x: M.left + 6, y: y(target) - 6 }, `Target ${money2(target)}`));
+      const hair = el("line", { y1: M.top, y2: HEIGHT - M.bottom, stroke: "var(--control)", visibility: "hidden" });
+      const dot = el("circle", { r: 5, fill: "var(--series)", stroke: "var(--surface)", "stroke-width": 2, visibility: "hidden" });
+      svg.append(hair, dot);
+      const tip = document.createElement("div");
+      tip.className = "tip";
+      tip.hidden = true;
+      let index = points.length - 1;
+      const show = (i) => {
+        index = i;
+        const p = points[i];
+        const px = x(p.at);
+        hair.setAttribute("x1", px);
+        hair.setAttribute("x2", px);
+        dot.setAttribute("cx", px);
+        dot.setAttribute("cy", y(p.value));
+        hair.setAttribute("visibility", "visible");
+        dot.setAttribute("visibility", "visible");
+        const strong = document.createElement("strong");
+        strong.textContent = money2(p.value);
+        tip.replaceChildren(strong, `${day(p.at)}, ${p.seller}`);
+        tip.hidden = false;
+        const left = px + 12 + tip.offsetWidth > width ? px - 12 - tip.offsetWidth : px + 12;
+        tip.style.left = `${Math.max(0, left)}px`;
+      };
+      const hide = () => {
+        tip.hidden = true;
+        hair.setAttribute("visibility", "hidden");
+        dot.setAttribute("visibility", "hidden");
+      };
+      svg.addEventListener("pointermove", (e) => {
+        const at = e.clientX - svg.getBoundingClientRect().left;
+        let nearest = 0;
+        points.forEach((p, i) => {
+          if (Math.abs(x(p.at) - at) < Math.abs(x(points[nearest].at) - at)) nearest = i;
+        });
+        show(nearest);
+      });
+      svg.addEventListener("pointerleave", hide);
+      svg.addEventListener("focus", () => show(index));
+      svg.addEventListener("blur", hide);
+      svg.addEventListener("keydown", (e) => {
+        const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+        if (!step) return;
+        e.preventDefault();
+        show(Math.min(points.length - 1, Math.max(0, index + step)));
+      });
+      box.replaceChildren(svg, tip);
+    };
+    let drawn = 0;
+    new ResizeObserver(() => {
+      if (box.clientWidth === drawn) return;
+      drawn = box.clientWidth;
+      draw();
+    }).observe(box);
+    return box;
+  }
+  var BATCH = 3;
+  var $ = (id) => document.getElementById(id);
+  var pad = (n) => String(n).padStart(2, "0");
+  var isoDay = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  var today = () => isoDay(/* @__PURE__ */ new Date());
+  function h(tag, props = {}, ...children) {
+    const node = document.createElement(tag);
+    for (const [key, value] of Object.entries(props)) {
+      if (value == null || value === false) continue;
+      if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+      else if (key === "class") node.className = value;
+      else if (key in node && key !== "list") node[key] = value;
+      else node.setAttribute(key, value);
+    }
+    node.append(...children.flat().filter((c) => c != null && c !== false));
+    return node;
+  }
+  var shortDate = (value) => new Date(typeof value === "string" ? `${value.slice(0, 10)}T12:00` : value).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  var longDate = (value) => (/* @__PURE__ */ new Date(`${value}T12:00`)).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  var plural = (n, one, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+  var duration = (min) => min == null ? "" : `${Math.floor(min / 60)}h ${pad(min % 60)}m`;
+  var state = { hasKey: false, cap: 250, used: 0, offers: [], trips: [] };
+  var search = null;
+  var filters = { hiddenAirlines: [], hiddenTimes: [], hiddenSellers: [], maxStops: null };
+  var prefs = { form: {}, milesRates: {}, hiddenAirlines: [] };
+  var api = (name, body = {}) => new Promise((resolve, reject) => {
+    google.script.run.withSuccessHandler((text) => {
+      const reply = JSON.parse(text);
+      if (reply.error) reject(new Error(reply.error));
+      else resolve(reply);
+    }).withFailureHandler(() => reject(new Error("Couldn't reach Google. Check your connection, then reload the page."))).api(name, JSON.stringify(body));
+  });
+  function notify(message) {
+    $("notice").textContent = message != null ? message : "";
+    $("notice").hidden = !message;
+    if (message) $("notice").scrollIntoView({ block: "nearest" });
+  }
+  async function attempt(work, button = null) {
+    notify(null);
+    if (button) button.disabled = true;
+    try {
+      return await work();
+    } catch (err) {
+      notify(err.message);
+      return null;
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+  var marketFor = (currency) => MARKETS.find((m) => m.currency === currency);
+  var milesRate = (currency) => {
+    var _a;
+    return (_a = prefs.milesRates[currency]) != null ? _a : marketFor(currency).per1000;
+  };
+  var milesFor = (currency) => ({
+    balance: Number($("miles").value) || 0,
+    per1000: currency === $("currency").value ? Number($("per1000").value) || 0 : milesRate(currency)
+  });
+  function setupForm() {
+    var _a, _b;
+    $("places").append(...PLACES.map((p) => h("option", { value: p.label })));
+    $("country").append(...MARKETS.map((m) => h("option", { value: m.country }, m.name)));
+    const currencies = MARKETS.map((m) => m.currency).sort();
+    $("currency").append(...currencies.map((c) => h("option", { value: c }, c)));
+    document.querySelector("#offer-form [name=currency]").append(...currencies.map((c) => h("option", { value: c }, c)));
+    const region = ((_a = navigator.language.split("-")[1]) != null ? _a : "").toLowerCase();
+    const home = (_b = MARKETS.find((m) => m.country === region)) != null ? _b : MARKETS[0];
+    const last = prefs.form;
+    for (const id of ["from", "to", "depart", "return", "adults", "cabin", "miles"]) {
+      if (last[id]) $(id).value = last[id];
+    }
+    $("country").value = last.country || home.country;
+    $("currency").value = last.currency || home.currency;
+    document.querySelector("#offer-form [name=currency]").value = $("currency").value;
+    $("depart").min = $("return").min = today();
+    if ($("depart").value < today()) $("depart").value = $("return").value = "";
+    showMilesRate();
+  }
+  function showMilesRate() {
+    const currency = $("currency").value;
+    $("per1000").value = milesRate(currency);
+    $("per1000-unit").textContent = currency;
+    showMilesNote();
+  }
+  function showMilesNote() {
+    const balance = Number($("miles").value) || 0;
+    $("miles-note").textContent = balance > 0 && balance < MIN_MILES ? `Cathay needs at least ${MIN_MILES.toLocaleString()} miles per booking, so these won't be used.` : "Miles only reduce the price on Cathay Pacific's own website. The rate is a rough estimate from 2021 reviews. Replace it with what Cathay's checkout shows you.";
+  }
+  function rememberForm() {
+    const ids = ["from", "to", "depart", "return", "adults", "cabin", "miles", "country", "currency"];
+    prefs.form = Object.fromEntries(ids.map((id) => [id, $(id).value]));
+    remember();
+  }
+  function readForm() {
+    const from = toAirports($("from").value);
+    const to = toAirports($("to").value);
+    if (!from) throw new Error("Choose where you fly from. Pick a city from the list or type an airport code.");
+    if (!to) throw new Error("Choose where you fly to. Pick a city from the list or type an airport code.");
+    return {
+      from,
+      to,
+      depart: $("depart").value,
+      return: $("return").value || null,
+      adults: Number($("adults").value),
+      cabin: $("cabin").value,
+      currency: $("currency").value,
+      country: $("country").value
+    };
+  }
+  async function runSearch() {
+    if (!state.hasKey) throw new Error("Add your SerpApi key in Settings before your first search.");
+    const query = readForm();
+    rememberForm();
+    $("go").disabled = true;
+    $("go").textContent = "Searching\u2026";
+    try {
+      const found = await api("search", { query, miles: milesFor(query.currency) });
+      state.used = found.used;
+      search = {
+        id: /* @__PURE__ */ Symbol("search"),
+        at: Date.now(),
+        query,
+        label: `${$("from").value.trim()} to ${$("to").value.trim()}`,
+        flights: found.flights.map((flight) => ({ flight, status: "unchecked" }))
+      };
+      filters = { ...filters, hiddenTimes: [], hiddenSellers: [], maxStops: null };
+      $("track-form").hidden = true;
+      showResults();
+      if (search.flights.length) await priceNext();
+    } finally {
+      $("go").disabled = false;
+      $("go").textContent = "Search flights";
+    }
+  }
+  function showResults() {
+    $("results").hidden = false;
+    if (matchMedia("(max-width: 820px)").matches) $("filters").open = false;
+    renderFilters();
+    renderFlights();
+  }
+  var saveTimer = null;
+  var saving = Promise.resolve();
+  function saveNow() {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    saving = saving.then(() => api("remember", { prefs, last: search })).catch(() => {
+    });
+  }
+  function remember() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveNow, 1e3);
+  }
+  function restoreSearch(last) {
+    if (!(last == null ? void 0 : last.flights) || last.query.depart < today()) return;
+    for (const entry of last.flights) if (entry.status === "checking") entry.status = "unchecked";
+    search = { ...last, id: /* @__PURE__ */ Symbol("search") };
+    showResults();
+  }
+  function placesToBuy(entry) {
+    var _a;
+    const found = (_a = entry.sellers) != null ? _a : [];
+    const { airline, code } = entry.flight.segments[0];
+    const missing = [
+      !found.some((s) => s.kind === "airline" && nameKey(s.name) === nameKey(airline)) && { name: airline, code, kind: "airline" },
+      !found.some((s) => s.kind === "trip") && { name: "Trip.com", kind: "trip" }
+    ].filter(Boolean);
+    return [...found, ...missing].filter((seller) => sellerAllowed(seller, filters));
+  }
+  var exactKey = (entry, seller) => {
+    var _a, _b;
+    return `${(_b = (_a = entry.back) == null ? void 0 : _a.id) != null ? _b : ""}/${seller.name}`;
+  };
+  function costAt(entry, seller) {
+    var _a, _b;
+    const price = (_b = (_a = entry.exact) == null ? void 0 : _a[exactKey(entry, seller)]) != null ? _b : seller.price;
+    if (!(price > 0)) return null;
+    return {
+      seller,
+      ...finalPrice({
+        price,
+        currency: search.query.currency,
+        seller,
+        airlineNames: airlineNames(entry.flight, entry.back),
+        offers: state.offers,
+        miles: milesFor(search.query.currency),
+        today: today()
+      })
+    };
+  }
+  var cheapest = (entry) => {
+    var _a;
+    return (_a = placesToBuy(entry).map((s) => costAt(entry, s)).filter(Boolean).sort((a, b) => a.final - b.final)[0]) != null ? _a : null;
+  };
+  async function priceEntry(entry, back = null) {
+    const { id, query } = search;
+    Object.assign(entry, { status: "checking", error: null });
+    renderFlights();
+    try {
+      const got = await api("price", { query, flight: entry.flight, filters, returnFlight: back });
+      if (search.id !== id) return;
+      state.used = got.used;
+      Object.assign(entry, { status: "checked", sellers: got.sellers, back: got.back });
+      if (got.returns) entry.returns = got.returns;
+    } catch (err) {
+      if (search.id !== id) return;
+      Object.assign(entry, { status: "failed", error: err.message });
+    }
+    renderFlights();
+  }
+  var visible = () => search.flights.filter((e) => passesFilters(e.flight, filters));
+  var priceNext = () => Promise.all(visible().filter((e) => e.status === "unchecked").slice(0, BATCH).map((e) => priceEntry(e)));
+  function renderFilters() {
+    const count = (test) => search.flights.filter((e) => test(e.flight)).length;
+    const toggle = (list, value) => list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
+    const box = (label, checked, onchange, n) => h(
+      "label",
+      { class: "check" },
+      h("input", { type: "checkbox", checked, onchange }),
+      label,
+      n != null && h("span", { class: "count" }, String(n))
+    );
+    const group = (title, ...rows) => h("fieldset", {}, h("legend", {}, title), h("div", {}, ...rows));
+    const airlines = new Map(filters.hiddenAirlines.map((a) => [a.code, a.name]));
+    for (const { flight } of search.flights) for (const s of flight.segments) airlines.set(s.code, s.airline);
+    const isHidden = (code) => filters.hiddenAirlines.some((a) => a.code === code);
+    const setAirlines = (list) => {
+      filters.hiddenAirlines = list;
+      prefs.hiddenAirlines = list;
+      remember();
+    };
+    const stops = [[null, "Any"], [1, "Up to 1"], [0, "Nonstop only"]];
+    $("filter-body").replaceChildren(
+      group(
+        "Airlines to show",
+        ...[...airlines].sort((a, b) => a[1].localeCompare(b[1])).map(([code, name]) => box(name, !isHidden(code), () => {
+          setAirlines(isHidden(code) ? filters.hiddenAirlines.filter((a) => a.code !== code) : [...filters.hiddenAirlines, { code, name }]);
+          renderFlights();
+        }, count((f) => f.segments.some((s) => s.code === code)))),
+        h("p", { class: "hint" }, "Airlines you untick stay hidden in later searches.")
+      ),
+      group("Stops", ...stops.map(([value, label]) => h(
+        "label",
+        { class: "check" },
+        h("input", { type: "radio", name: "stops", checked: filters.maxStops === value, onchange: () => {
+          filters.maxStops = value;
+          renderFlights();
+        } }),
+        label
+      ))),
+      group("Departure time", ...TIME_BANDS.map((band) => box(band.label, !filters.hiddenTimes.includes(band.id), () => {
+        filters.hiddenTimes = toggle(filters.hiddenTimes, band.id);
+        renderFlights();
+      }, count((f) => timeBand(f.depart) === band.id)))),
+      group("Where to buy", ...[["airline", "Airline websites"], ["trip", "Trip.com"]].map(([kind, label]) => box(label, !filters.hiddenSellers.includes(kind), () => {
+        filters.hiddenSellers = toggle(filters.hiddenSellers, kind);
+        renderFlights();
+      })))
+    );
+  }
+  function legRow(flight) {
+    const days = Math.round((Date.parse(flight.arrive.slice(0, 10)) - Date.parse(flight.depart.slice(0, 10))) / 864e5);
+    const operators = [...new Set(flight.segments.map((s) => s.operator).filter(Boolean))];
+    const stops = flight.stops ? `${plural(flight.stops, "stop")}${flight.via.length ? ` via ${flight.via.join(", ")}` : ""}` : "Nonstop";
+    return h(
+      "div",
+      { class: "leg" },
+      h(
+        "div",
+        { class: "times" },
+        `${flight.depart.slice(11)} \u2013 ${flight.arrive.slice(11)}`,
+        days !== 0 && h("span", { class: "muted" }, ` ${days > 0 ? "+" : ""}${plural(days, "day")}`)
+      ),
+      h(
+        "div",
+        { class: "names" },
+        airlineNames(flight).join(", "),
+        h(
+          "div",
+          { class: "muted" },
+          `${shortDate(flight.depart)}, ${flight.from} to ${flight.to}, ${flight.segments.map((s) => s.number).join(" + ")}`,
+          operators.length > 0 && `, operated by ${operators.join(", ")}`
+        )
+      ),
+      h("div", { class: "stops" }, duration(flight.minutes), h("div", { class: "muted" }, stops))
+    );
+  }
+  function sellerLink(seller) {
+    if (seller.booking) {
+      return h(
+        "form",
+        { action: seller.booking.url, method: "post", target: "_blank", rel: "noopener" },
+        [...new URLSearchParams(seller.booking.postData)].map(([name, value]) => h("input", { type: "hidden", name, value })),
+        h("button", { class: "secondary" }, "Open seller")
+      );
+    }
+    const { from, to } = search.query;
+    const href = seller.kind === "trip" ? `https:/\/www.trip.com/flights?dcity=${from.split(",")[0]}&acity=${to.split(",")[0]}` : airlineSite(seller.code);
+    return href ? h("a", { class: "link", href, target: "_blank", rel: "noopener noreferrer" }, `Open ${seller.name}`) : h("span", { class: "muted" }, "Book on its website");
+  }
+  function sellerRow(entry, seller) {
+    var _a, _b;
+    const cash = (v) => money(v, search.query.currency);
+    const code = h("td", { "data-label": "Code" });
+    const miles = h("td", { "data-label": "Cathay miles" });
+    const pay = h("td", { "data-label": "You pay", class: "pay" });
+    const saving2 = (cell, off, label) => {
+      cell.className = off ? "off" : "none";
+      cell.replaceChildren(...off ? [h("span", {}, `\u2212${cash(off)}`, h("small", {}, label))] : ["\u2013"]);
+    };
+    const paint = () => {
+      const c = costAt(entry, seller);
+      saving2(code, c == null ? void 0 : c.codeOff, c == null ? void 0 : c.code);
+      saving2(miles, c == null ? void 0 : c.milesOff, `${c == null ? void 0 : c.miles.toLocaleString()} miles`);
+      pay.textContent = c ? cash(c.final) : "\u2013";
+    };
+    paint();
+    const key = exactKey(entry, seller);
+    return h(
+      "tr",
+      {},
+      h("td", {}, seller.name, h("span", { class: "tag" }, seller.kind === "trip" ? "Travel agent" : "Airline website")),
+      h("td", { "data-label": "Listed fare" }, seller.price ? cash(seller.price) : h("span", { class: "muted" }, "Not listed")),
+      h(
+        "td",
+        { "data-label": "Booking page price" },
+        h("input", {
+          class: "exact",
+          type: "number",
+          min: 0,
+          step: "any",
+          inputMode: "decimal",
+          value: (_b = (_a = entry.exact) == null ? void 0 : _a[key]) != null ? _b : "",
+          "aria-label": `Price on ${seller.name}'s booking page, in ${search.query.currency}`,
+          oninput: (e) => {
+            entry.exact = { ...entry.exact, [key]: Number(e.target.value) > 0 ? Number(e.target.value) : void 0 };
+            paint();
+            renderSummary();
+            remember();
+          }
+        })
+      ),
+      code,
+      miles,
+      pay,
+      h("td", {}, sellerLink(seller))
+    );
+  }
+  function sellerTable(entry) {
+    const price = (seller) => {
+      var _a, _b;
+      return (_b = (_a = costAt(entry, seller)) == null ? void 0 : _a.final) != null ? _b : 1e12;
+    };
+    const sellers = placesToBuy(entry).sort((a, b) => price(a) - price(b));
+    if (!sellers.length) return h("p", { class: "muted" }, "Your filters hide every seller of this flight.");
+    return h(
+      "table",
+      { class: "sellers" },
+      h("thead", {}, h("tr", {}, ["Buy from", "Listed fare", "Booking page price", "Code", "Cathay miles", "You pay", ""].map((t) => h("th", { scope: "col" }, t)))),
+      h("tbody", {}, sellers.map((seller) => sellerRow(entry, seller)))
+    );
+  }
+  function flightCard(entry) {
+    var _a;
+    const { flight, status } = entry;
+    const card = h("li", { class: "flight" }, h("div", { class: "legs" }, legRow(flight), entry.back && legRow(entry.back)));
+    if (((_a = entry.returns) == null ? void 0 : _a.length) > 1 && entry.back) {
+      card.append(h(
+        "label",
+        { class: "field change-return" },
+        "Return flight",
+        h("select", {
+          disabled: status === "checking",
+          onchange: (e) => priceEntry(entry, entry.returns[e.target.selectedIndex])
+        }, entry.returns.map((r) => h(
+          "option",
+          { selected: r.id === entry.back.id },
+          `${r.depart.slice(11)} \u2013 ${r.arrive.slice(11)}, ${airlineNames(r).join(", ")}, ${r.stops ? plural(r.stops, "stop") : "nonstop"}`
+        )))
+      ));
+    }
+    if (status === "unchecked") {
+      card.append(h("button", { type: "button", class: "secondary", onclick: () => priceEntry(entry) }, "Check price"));
+    } else if (status === "checking") {
+      card.append(h("p", { class: "muted" }, "Checking airline websites and Trip.com\u2026"));
+    } else if (status === "failed") {
+      card.append(
+        h("p", { class: "muted" }, entry.error),
+        h("button", { type: "button", class: "secondary", onclick: () => priceEntry(entry) }, "Try again")
+      );
+    } else {
+      const noReturn = search.query.return && !entry.back;
+      card.append(noReturn ? h("p", { class: "muted" }, "No return flight matches your filters.") : sellerTable(entry));
+    }
+    return card;
+  }
+  function renderSummary() {
+    const shown = visible();
+    const best = shown.filter((e) => e.status === "checked").map(cheapest).filter(Boolean).sort((a, b) => a.final - b.final)[0];
+    const checked = shown.filter((e) => e.status === "checked").length;
+    const hidden = search.flights.length - shown.length;
+    $("summary").textContent = !search.flights.length ? "No flights found. Try other dates or a nearby airport." : !shown.length ? `Your filters hide all ${plural(search.flights.length, "flight")}.` : [
+      best && `Lowest so far: ${money(best.final, search.query.currency)} at ${best.seller.name}.`,
+      `${checked} of ${plural(shown.length, "flight")} priced${hidden ? `, ${hidden} hidden by filters` : ""}.`
+    ].filter(Boolean).join(" ");
+  }
+  function renderFlights() {
+    if (!search) return;
+    const shown = visible();
+    const rank = (e) => {
+      var _a, _b;
+      return e.status === "checked" ? (_b = (_a = cheapest(e)) == null ? void 0 : _a.final) != null ? _b : 1e12 : 1e13;
+    };
+    const ordered = shown.map((e) => [rank(e), e]).sort((a, b) => a[0] - b[0]).map(([, e]) => e);
+    renderSummary();
+    $("searched-at").textContent = new Date(search.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    $("track").hidden = $("fare-note").hidden = !search.flights.length;
+    $("flights").replaceChildren(...ordered.map(flightCard));
+    const unchecked = shown.filter((e) => e.status === "unchecked").length;
+    const next = Math.min(BATCH, unchecked);
+    $("more").hidden = !unchecked;
+    $("more").disabled = shown.some((e) => e.status === "checking");
+    $("more").textContent = `Price ${next === 1 ? "the next flight" : `the next ${next} flights`} (uses ${plural(next * (search.query.return ? 2 : 1), "search", "searches")})`;
+    remember();
+  }
+  var perCheck = (depth, isReturn) => 1 + depth * (isReturn ? 2 : 1);
+  function openTrackForm() {
+    const { currency } = search.query;
+    const depth = h("select", {}, [1, 3, 5].map((n) => h("option", { value: n, selected: n === 3 }, plural(n, "flight"))));
+    const every = h("select", {}, [[1, "Every day"], [3, "Every 3 days"], [7, "Every week"]].map(([v, t]) => h("option", { value: v }, t)));
+    const target = h("input", { type: "number", min: 0, step: "any", inputMode: "decimal", placeholder: "No target" });
+    const usage = h("p", { class: "hint" });
+    const showCost = () => {
+      const each = perCheck(Number(depth.value), search.query.return);
+      const monthly = each * Math.ceil(30 / Number(every.value));
+      usage.textContent = `Uses about ${monthly} searches a month. Your limit is ${state.cap}, and ${state.used} are used this month.`;
+    };
+    depth.addEventListener("change", showCost);
+    every.addEventListener("change", showCost);
+    showCost();
+    $("track-form").replaceChildren(
+      h("h3", {}, `Track ${search.label}`),
+      h(
+        "div",
+        { class: "details" },
+        h("label", { class: "field" }, "Check", every),
+        h("label", { class: "field" }, "Flights to price each time", depth),
+        h("label", { class: "field" }, `Target price in ${currency}`, target)
+      ),
+      h("p", { class: "hint" }, "Uses the filters and miles you have set now. You'll get an email when the price reaches your target."),
+      usage,
+      h(
+        "div",
+        { class: "actions" },
+        h("button", { class: "primary" }, "Start tracking"),
+        h("button", { type: "button", class: "quiet", onclick: () => {
+          $("track-form").hidden = true;
+        } }, "Cancel")
+      )
+    );
+    $("track-form").onsubmit = (e) => {
+      e.preventDefault();
+      attempt(async () => {
+        const next = await api("addTrip", {
+          query: search.query,
+          filters,
+          miles: milesFor(search.query.currency),
+          label: search.label,
+          target: target.value,
+          depth: depth.value,
+          everyDays: every.value,
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone
+        });
+        $("track-form").hidden = true;
+        setState(next);
+        showView("tracked");
+        await checkNow(next.added);
+      }, e.submitter);
+    };
+    $("track-form").hidden = false;
+    every.focus();
+  }
+  var checking = /* @__PURE__ */ new Set();
+  async function checkNow(id) {
+    checking.add(id);
+    renderTrips();
+    try {
+      const next = await api("checkTrip", { id });
+      checking.delete(id);
+      setState(next);
+    } finally {
+      if (checking.delete(id)) renderTrips();
+    }
+  }
+  function stopButton(trip) {
+    let sure = false;
+    return h("button", { type: "button", class: "quiet", onclick: ({ target }) => {
+      if (sure) return attempt(async () => setState(await api("removeTrip", { id: trip.id })), target);
+      sure = true;
+      target.textContent = "Delete this trip and its history?";
+      return null;
+    } }, "Stop tracking");
+  }
+  function tripCard(trip) {
+    var _a;
+    const { query, history } = trip;
+    const busy = trip.pending || checking.has(trip.id);
+    const priced = history.filter((e) => e.best);
+    const latest = history.at(-1);
+    const best = latest == null ? void 0 : latest.best;
+    const previous = (_a = priced.filter((e) => e !== latest).at(-1)) == null ? void 0 : _a.best;
+    const cash = (v) => money(v, query.currency);
+    const card = h("article", { class: "trip" });
+    card.append(h(
+      "div",
+      { class: "trip-head" },
+      h(
+        "div",
+        {},
+        h("h3", {}, trip.label || `${query.from} to ${query.to}`),
+        h("p", { class: "muted" }, [
+          longDate(query.depart) + (query.return ? ` to ${longDate(query.return)}` : ", one way"),
+          plural(query.adults, "traveller"),
+          trip.filters.hiddenAirlines.length > 0 && `${plural(trip.filters.hiddenAirlines.length, "airline")} hidden`
+        ].filter(Boolean).join(", "))
+      ),
+      h(
+        "div",
+        { class: "actions" },
+        h(
+          "button",
+          { type: "button", class: "secondary", disabled: busy || trip.ended, onclick: () => attempt(() => checkNow(trip.id)) },
+          busy ? "Checking\u2026" : `Check now (${plural(perCheck(trip.depth, query.return), "search", "searches")})`
+        ),
+        stopButton(trip)
+      )
+    ));
+    if (trip.ended) card.append(h("p", { class: "muted" }, "This trip has departed, so checks have stopped."));
+    if (trip.lastError && !busy) card.append(h("p", { class: "failed" }, `Last check failed: ${trip.lastError}`));
+    if (best) {
+      const change = previous ? best.final - previous.final : 0;
+      card.append(h(
+        "div",
+        {},
+        h("p", { class: "now" }, cash(best.final)),
+        h("p", {}, `${best.seller}, ${best.numbers.join(" and ")}`),
+        h("p", { class: "muted" }, howPriced(best, query.currency)),
+        previous && h("p", { class: "muted" }, change === 0 ? "Same as the last check." : `${change < 0 ? "Down" : "Up"} ${cash(Math.abs(change))} since the last check.`),
+        trip.target > 0 && h(
+          "p",
+          { class: best.final <= trip.target ? "met" : "muted" },
+          best.final <= trip.target ? `\u2713 At or below your ${cash(trip.target)} target` : `${cash(best.final - trip.target)} above your ${cash(trip.target)} target`
+        ),
+        trip.emailed && h("p", { class: "muted" }, `Emailed you at ${cash(trip.emailed.price)} on ${shortDate(trip.emailed.at)}.`),
+        trip.emailFailed && h("p", { class: "failed" }, "Your target was reached, but Google couldn't send the email.")
+      ));
+    } else if (latest) {
+      card.append(h("p", {}, "The last check found no airline-direct or Trip.com price that fits your filters."));
+    } else if (busy || !trip.lastError) {
+      card.append(h("p", { class: "muted" }, busy ? "Running the first check. This can take a minute." : "The first check will run within the hour."));
+    }
+    if (priced.length > 1) {
+      card.append(
+        priceChart(
+          priced.map((e) => ({ at: e.at, value: e.best.final, seller: e.best.seller })),
+          { target: trip.target, money: cash, day: shortDate }
+        )
+      );
+    }
+    if (priced.length) {
+      card.append(h(
+        "details",
+        {},
+        h("summary", {}, "All checks"),
+        h("div", { class: "scroll" }, h(
+          "table",
+          { class: "table" },
+          h("thead", {}, h("tr", {}, ["Checked", "You pay", "Buy from", "How"].map((t) => h("th", { scope: "col" }, t)))),
+          h("tbody", {}, history.toReversed().map((e) => {
+            var _a2, _b;
+            return h(
+              "tr",
+              {},
+              h("td", {}, shortDate(e.at)),
+              h("td", { class: "num" }, e.best ? cash(e.best.final) : "None found"),
+              h("td", {}, (_b = (_a2 = e.best) == null ? void 0 : _a2.seller) != null ? _b : ""),
+              h("td", {}, e.best ? howPriced(e.best, query.currency) : "")
+            );
+          }))
+        ))
+      ));
+    }
+    return card;
+  }
+  function offerTerms(o) {
+    return [
+      o.type === "percent" ? `${o.value}% off` : `${money(o.value, o.currency)} off`,
+      o.maxDiscount > 0 && `up to ${money(o.maxDiscount, o.currency)}`,
+      o.minSpend > 0 && `spend ${money(o.minSpend, o.currency)} or more`,
+      o.onlyAirline && `${o.onlyAirline} flights only`,
+      o.withMiles && "works with miles"
+    ].filter(Boolean).join(", ");
+  }
+  function renderOffers() {
+    $("offer-list").replaceChildren(state.offers.length ? h("div", { class: "panel scroll" }, h(
+      "table",
+      { class: "table" },
+      h("thead", {}, h("tr", {}, ["Code", "Works on", "Discount", "Expires", ""].map((t) => h("th", { scope: "col" }, t)))),
+      h("tbody", {}, state.offers.map((o) => h(
+        "tr",
+        { class: o.expires < today() ? "expired" : "" },
+        h("td", {}, o.code),
+        h("td", {}, o.seller === "trip.com" ? "Trip.com" : o.seller),
+        h("td", {}, offerTerms(o)),
+        h("td", {}, o.expires < today() ? `Expired ${longDate(o.expires)}` : longDate(o.expires)),
+        h("td", {}, h("button", { type: "button", class: "quiet", "aria-label": `Remove ${o.code}`, onclick: (e) => attempt(async () => setState(await api("removeOffer", { id: o.id })), e.target) }, "Remove"))
+      )))
+    )) : h("p", {}, "No codes yet, so prices show the fare without any code."));
+  }
+  function renderSettings() {
+    $("api-key").placeholder = state.hasKey ? "Saved. Type a new key to replace it." : "";
+    $("cap").value = state.cap;
+    $("usage").textContent = `Flighttracker has used ${plural(state.used, "search", "searches")} this month. It stops at the limit you set here.`;
+  }
+  function renderTrips() {
+    $("trips").replaceChildren(...state.trips.length ? state.trips.map(tripCard) : [h("p", {}, "Nothing tracked yet. Search for a flight, then choose Track this trip.")]);
+  }
+  var poll;
+  function setState(next) {
+    const codesChanged = JSON.stringify(next.offers) !== JSON.stringify(state.offers);
+    state = next;
+    renderTrips();
+    renderOffers();
+    renderSettings();
+    if (codesChanged) renderFlights();
+    clearTimeout(poll);
+    if (state.trips.some((t) => t.pending && !checking.has(t.id))) {
+      poll = setTimeout(async () => {
+        try {
+          setState(await api("state"));
+        } catch (err) {
+          notify(err.message);
+        }
+      }, 5e3);
+    }
+  }
+  function showView(name) {
+    for (const button of document.querySelectorAll("nav button")) {
+      const current = button.dataset.view === name;
+      $(button.dataset.view).hidden = !current;
+      if (current) button.setAttribute("aria-current", "page");
+      else button.removeAttribute("aria-current");
+    }
+    scrollTo(0, 0);
+  }
+  async function start() {
+    try {
+      const { prefs: kept, last, ...next } = await api("start");
+      if (kept) {
+        prefs = kept;
+        filters.hiddenAirlines = kept.hiddenAirlines;
+      }
+      setupForm();
+      setState(next);
+      $("nav").hidden = false;
+      showView("search");
+      restoreSearch(last);
+    } catch (err) {
+      notify(err.message);
+    } finally {
+      $("loading").hidden = true;
+    }
+  }
+  var AIRLINES = ["Air China", "Air France", "AirAsia", "All Nippon Airways", "British Airways", "Cathay Pacific", "China Airlines", "China Eastern", "Emirates", "Etihad", "EVA Air", "Finnair", "Hong Kong Airlines", "Hong Kong Express", "Japan Airlines", "Jetstar", "KLM", "Korean Air", "Lufthansa", "Malaysia Airlines", "Qantas", "Qatar Airways", "Scoot", "Singapore Airlines", "Thai Airways", "Turkish Airlines", "United", "Vietnam Airlines"];
+  $("airlines").append(...AIRLINES.map((value) => h("option", { value })));
+  $("sellers").append(...["Trip.com", ...AIRLINES].map((value) => h("option", { value })));
+  $("search-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    attempt(runSearch);
+  });
+  $("swap").addEventListener("click", () => {
+    [$("from").value, $("to").value] = [$("to").value, $("from").value];
+  });
+  $("depart").addEventListener("change", () => {
+    $("return").min = $("depart").value || today();
+  });
+  $("country").addEventListener("change", () => {
+    $("currency").value = MARKETS.find((m) => m.country === $("country").value).currency;
+    showMilesRate();
+  });
+  $("currency").addEventListener("change", showMilesRate);
+  $("miles").addEventListener("input", () => {
+    showMilesNote();
+    rememberForm();
+    renderFlights();
+  });
+  $("per1000").addEventListener("input", () => {
+    prefs.milesRates[$("currency").value] = Number($("per1000").value) || 0;
+    remember();
+    renderFlights();
+  });
+  $("more").addEventListener("click", () => priceNext());
+  $("track").addEventListener("click", openTrackForm);
+  $("offer-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const form = e.target;
+    attempt(async () => {
+      setState(await api("addOffer", { ...Object.fromEntries(new FormData(form)), withMiles: form.withMiles.checked }));
+      for (const name of ["code", "value", "expires", "minSpend", "maxDiscount", "onlyAirline"]) form[name].value = "";
+      form.withMiles.checked = false;
+    }, e.submitter);
+  });
+  $("settings-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    attempt(async () => {
+      setState(await api("settings", { apiKey: $("api-key").value, cap: $("cap").value }));
+      $("api-key").value = "";
+      $("usage").textContent = `Saved. ${$("usage").textContent}`;
+    }, e.submitter);
+  });
+  for (const button of document.querySelectorAll("nav button")) {
+    button.addEventListener("click", () => {
+      notify(null);
+      showView(button.dataset.view);
+    });
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && saveTimer) saveNow();
+  });
+  start();
+})();
+</script>
+</body>
+</html>

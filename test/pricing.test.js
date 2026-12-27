@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { finalPrice, milesDiscount, nameKey, passesFilters, sellerAllowed, sellerKind } from '../public/pricing.js';
+import { finalPrice, howPriced, milesDiscount, money, nameKey, passesFilters, sellerAllowed, sellerKind } from '../src/pricing.js';
 import { toSellers } from '../src/serpapi.js';
-import { nextCheck } from '../src/trips.js';
-import { MARKETS, PLACES, toAirports } from '../public/places.js';
+import { MARKETS, PLACES, toAirports } from '../page/places.js';
 
 const cathay = { name: 'Cathay Pacific', kind: 'airline' };
 const trip = { name: 'Trip.com', kind: 'trip' };
@@ -86,14 +85,11 @@ test('hiding an airline hides its flights, flights it operates, and its website'
   assert.equal(sellerAllowed({ name: 'British Airways', kind: 'airline' }, hide('BA', 'British Airways')), false);
 });
 
-test('checks run on schedule', () => {
-  const [HOUR, now] = [3_600_000, Date.parse('2027-01-10T12:00Z')];
-  const at = (o) => nextCheck({ query: { depart: '2027-03-01' }, timeZone: 'Asia/Hong_Kong', everyDays: 3, lastTry: now, lastError: null, ...o }, now);
-  assert.equal(at({}), now + 72 * HOUR);
-  assert.equal(at({ pending: true }), now);
-  assert.equal(at({ lastError: 'x' }), now + 6 * HOUR);
-  assert.equal(at({ query: { depart: '2027-01-09' } }), null);
-  assert.notEqual(at({ query: { depart: '2027-01-10' } }), null);
+test('prices are written out clearly', () => {
+  assert.deepEqual([1320, 1234567.5, 0, -40].map((n) => money(n, 'HKD')), ['HKD 1,320', 'HKD 1,234,567.50', 'HKD 0', '−HKD 40']);
+  const best = { cash: 3700, code: 'X', codeOff: 100, miles: 20000, milesOff: 780 };
+  assert.equal(howPriced(best, 'HKD'), 'Fare HKD 3,700, code X −HKD 100, 20,000 miles −HKD 780');
+  assert.equal(howPriced({ cash: 900, code: null, miles: 0 }, 'HKD'), 'Fare HKD 900');
 });
 
 test('typed places become airport codes', () => {

@@ -52,11 +52,6 @@ h3 { font-size: 1.0625rem; }
   padding: 8px 24px; background: var(--surface); border-bottom: 1px solid var(--line);
 }
 nav { display: flex; flex-wrap: wrap; gap: 0 20px; }
-nav a {
-  padding: 10px 0; color: var(--ink-2); text-decoration: none; border-bottom: 2px solid transparent;
-}
-nav a:hover { color: var(--ink); }
-nav a[aria-current] { color: var(--ink); border-color: var(--accent); font-weight: 600; }
 
 main { max-width: 1120px; margin: 0 auto; padding: 24px; }
 .view { display: grid; gap: 16px; }
@@ -76,13 +71,15 @@ input:not([type=checkbox], [type=radio]), select {
 .details { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 #offer-form .details { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 .narrow { max-width: 480px; width: 100%; }
-#login-form { margin: 8vh auto 0; }
 .check { display: flex; gap: 10px; align-items: center; min-height: 32px; }
 .check input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); flex: none; }
 .check .count { margin-left: auto; color: var(--ink-2); font-size: 0.875rem; }
 
 button { font: inherit; min-height: 44px; padding: 8px 16px; border-radius: 6px; cursor: pointer; justify-self: start; border: 1px solid transparent; }
 button:disabled { cursor: default; opacity: 0.6; }
+nav button { padding: 10px 0; color: var(--ink-2); background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; }
+nav button:hover { color: var(--ink); }
+nav button[aria-current] { color: var(--ink); border-color: var(--accent); font-weight: 600; }
 .primary { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .primary:hover:enabled { filter: brightness(1.08); }
 .secondary { background: var(--surface); color: var(--accent); border-color: var(--control); }
@@ -135,6 +132,7 @@ legend + * { clear: both; }
 .chart { position: relative; }
 .chart svg { display: block; width: 100%; overflow: visible; }
 .chart text { fill: var(--ink-2); font-size: 12px; }
+.chart .over { stroke: var(--surface); stroke-width: 5px; stroke-linejoin: round; paint-order: stroke; }
 .chart .end { fill: var(--ink); font-weight: 600; }
 .tip { position: absolute; top: 0; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; font-size: 0.875rem; box-shadow: 0 2px 8px rgb(0 0 0 / 0.12); white-space: nowrap; }
 .tip strong { display: block; font-size: 1rem; }

@@ -1,7 +1,7 @@
-// Checks everything the browser sends before it is used or stored.
-import { ApiError } from './serpapi.js';
+// Checks everything the page sends before it is used or stored.
+import { ApiError } from './error.js';
 
-const bad = (message) => new ApiError(message, 400);
+const bad = (message) => new ApiError(message);
 const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v ?? '') && !Number.isNaN(Date.parse(v));
 const text = (v, max = 80) => String(v ?? '').trim().slice(0, max);
 const amount = (v) => {
@@ -24,7 +24,7 @@ export function readQuery(q = {}) {
   if (!airports.test(query.from) || !airports.test(query.to)) throw bad('Choose where you fly from and to.');
   if (query.from === query.to) throw bad('The start and destination are the same.');
   if (!isDate(query.depart)) throw bad('Choose a departure date.');
-  // The server runs on UTC, so allow a day for travellers behind it.
+  // Time zones differ, so allow a day either way.
   if (Date.parse(query.depart) < Date.now() - 2 * 86_400_000) throw bad('The departure date has passed.');
   if (query.return && !isDate(query.return)) throw bad('Choose a return date.');
   if (query.return && query.return < query.depart) throw bad('The return date is before the departure date.');
@@ -48,33 +48,29 @@ export function readFilters(f = {}) {
 
 export const readMiles = (m) => ({ balance: amount(m?.balance), per1000: amount(m?.per1000) });
 
-function readTimeZone(v) {
-  try {
-    return new Intl.DateTimeFormat('en', { timeZone: v }).resolvedOptions().timeZone;
-  } catch {
-    return 'UTC';
-  }
-}
+const readTimeZone = (v) => (/^[A-Za-z]+(\/[A-Za-z0-9_+-]+)*$/.test(v ?? '') ? v : 'UTC');
 
 export const readTrip = (body) => ({
-  id: crypto.randomUUID(),
+  id: Utilities.getUuid(),
   query: readQuery(body.query),
   filters: readFilters(body.filters),
-  label: text(body.label, 120),
+  label: text(body.label, 120) || 'Tracked trip',
   miles: readMiles(body.miles),
   target: amount(body.target),
   depth: [1, 3, 5].includes(Number(body.depth)) ? Number(body.depth) : 3,
   everyDays: [1, 3, 7].includes(Number(body.everyDays)) ? Number(body.everyDays) : 1,
   timeZone: readTimeZone(body.timeZone),
   history: [],
-  pending: true,
+  checkingSince: null,
   lastTry: 0,
   lastError: null,
+  emailed: null,
+  emailFailed: false,
 });
 
 export function readOffer(o = {}) {
   const offer = {
-    id: crypto.randomUUID(),
+    id: Utilities.getUuid(),
     code: text(o.code, 40),
     seller: text(o.seller).toLowerCase() === 'trip.com' ? 'trip.com' : text(o.seller),
     type: o.type === 'percent' ? 'percent' : 'fixed',
@@ -105,4 +101,17 @@ export function readSettings(body, current) {
     if (!(next.cap >= 1)) throw bad('The monthly limit must be at least 1.');
   }
   return next;
+}
+
+// What the page fills in again next time.
+export function readPrefs(p) {
+  const form = {};
+  for (const id of ['from', 'to', 'depart', 'return', 'adults', 'cabin', 'miles', 'country', 'currency']) {
+    form[id] = text(p?.form?.[id]);
+  }
+  const milesRates = {};
+  for (const [currency, rate] of Object.entries(p?.milesRates ?? {}).slice(0, 50)) {
+    if (/^[A-Z]{3}$/.test(currency)) milesRates[currency] = amount(rate);
+  }
+  return { form, milesRates, hiddenAirlines: readFilters(p).hiddenAirlines };
 }

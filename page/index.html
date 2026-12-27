@@ -2,37 +2,23 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Flighttracker</title>
-<meta name="robots" content="noindex">
-<meta name="theme-color" content="#1f66bf">
-<link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/icon-192.png">
-<link rel="apple-touch-icon" href="/icon-180.png">
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
   <h1>Flighttracker</h1>
   <nav id="nav" aria-label="Main" hidden>
-    <a href="#search">Search</a>
-    <a href="#tracked">Tracked</a>
-    <a href="#codes">Codes</a>
-    <a href="#settings">Settings</a>
+    <button type="button" data-view="search">Search</button>
+    <button type="button" data-view="tracked">Tracked</button>
+    <button type="button" data-view="codes">Codes</button>
+    <button type="button" data-view="settings">Settings</button>
   </nav>
 </header>
 
 <main>
   <p id="notice" class="notice" role="alert" hidden></p>
-
-  <section id="login" class="view" hidden>
-    <form id="login-form" class="panel narrow">
-      <h2>Sign in</h2>
-      <input type="text" name="username" value="flighttracker" autocomplete="username" hidden>
-      <label class="field">Password <input id="password" type="password" autocomplete="current-password" required></label>
-      <button class="primary">Sign in</button>
-    </form>
-  </section>
+  <p id="loading" class="hint">Loading your trips…</p>
 
   <section id="search" class="view" hidden>
     <form id="search-form" class="panel" novalidate>
@@ -91,7 +77,7 @@
 
   <section id="tracked" class="view" hidden>
     <h2>Tracked trips</h2>
-    <p class="hint">Trips are checked automatically, even when this page is closed. Checks cover airline websites and Trip.com.</p>
+    <p class="hint">Trips are checked automatically, even when this page is closed, and you get an email when one reaches your target price. Checks cover airline websites and Trip.com.</p>
     <div id="trips"></div>
   </section>
 
@@ -137,9 +123,8 @@
       <p class="hint" id="usage"></p>
       <button class="primary">Save settings</button>
     </form>
-    <button type="button" id="logout" class="secondary">Sign out on this device</button>
   </section>
 </main>
-<script type="module" src="/app.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

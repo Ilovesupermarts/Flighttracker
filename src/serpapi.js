@@ -1,16 +1,12 @@
 // Reads Google Flights through SerpApi. Google's headline price can come from
 // any website, so it is only used here to decide which flights to look at
 // first. It is never sent to the browser; only checked seller prices are.
-import { sellerKind } from '../public/pricing.js';
+import { ApiError } from './error.js';
+import { sellerKind } from './pricing.js';
 
 const CABINS = { economy: 1, premium: 2, business: 3, first: 4 };
 
-export class ApiError extends Error {
-  constructor(message, status = 502) {
-    super(message);
-    this.status = status;
-  }
-}
+const MAX_URL = 2000; // Google allows 2 KB.
 
 export function toFlight(raw) {
   const segments = (raw.flights ?? []).map((f) => ({
@@ -68,11 +64,10 @@ export function toSellers(options = [], airlineNames = []) {
   return [...cheapest.values()].sort((a, b) => a.price - b.price);
 }
 
-// `spend` counts each search against the monthly limit and returns the key.
-export function createSerpApi({ spend, base = 'https://serpapi.com' }) {
-  async function call(query, extra = {}) {
-    const key = await spend();
-    const params = new URLSearchParams({
+// `key` returns the SerpApi key, and `spend` counts a search against the limit.
+export function createSerpApi({ key, spend }) {
+  function call(query, extra = {}) {
+    const params = {
       engine: 'google_flights',
       hl: 'en',
       gl: query.country,
@@ -81,28 +76,36 @@ export function createSerpApi({ spend, base = 'https://serpapi.com' }) {
       arrival_id: query.to,
       outbound_date: query.depart,
       type: query.return ? '1' : '2',
-      adults: String(query.adults),
-      travel_class: String(CABINS[query.cabin]),
+      adults: query.adults,
+      travel_class: CABINS[query.cabin],
       ...(query.return && { return_date: query.return }),
       ...extra,
-      api_key: key,
-    });
+      api_key: key(),
+    };
+    const url = `https://serpapi.com/search.json?${
+      Object.entries(params).map(([name, value]) => `${name}=${encodeURIComponent(value)}`).join('&')}`;
+    // Checked first, so a lookup Google would refuse doesn't count as a search.
+    if (url.length > MAX_URL) throw new ApiError("Google can't look up this flight, because its details are too long.");
+    spend();
     let res;
     try {
-      res = await fetch(`${base}/search.json?${params}`, { signal: AbortSignal.timeout(90_000) });
-    } catch {
+      res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+    } catch (err) {
+      // Google's own message repeats the address, which has the key in it.
       throw new ApiError("Couldn't reach SerpApi. Try again in a few minutes.");
     }
-    const body = await res.json().catch(() => null);
-    if (res.status === 401) throw new ApiError('SerpApi rejected the key. Check it in Settings.', 400);
-    if (res.status === 429) {
-      throw new ApiError('Your SerpApi plan has no searches left, or too many were sent this hour.', 429);
-    }
+    const status = res.getResponseCode();
+    let body = null;
+    try {
+      body = JSON.parse(res.getContentText());
+    } catch (err) { /* Handled below. */ }
+    if (status === 401) throw new ApiError('SerpApi rejected the key. Check it in Settings.');
+    if (status === 429) throw new ApiError('Your SerpApi plan has no searches left, or too many were sent this hour.');
     if (body?.error) {
       if (/hasn't returned any results/i.test(body.error)) return {};
       throw new ApiError(`SerpApi: ${body.error}`);
     }
-    if (!res.ok || !body) throw new ApiError(`SerpApi returned an error (${res.status}).`);
+    if (status !== 200 || !body) throw new ApiError(`SerpApi returned an error (${status}).`);
     return body;
   }
 
@@ -113,10 +116,10 @@ export function createSerpApi({ spend, base = 'https://serpapi.com' }) {
       .sort((a, b) => a.hint - b.hint);
 
   return {
-    outbound: async (query) => readFlights(await call(query)),
-    returns: async (query, departureToken) =>
-      readFlights(await call(query, { departure_token: departureToken })),
-    sellers: async (query, bookingToken, airlineNames) =>
-      toSellers((await call(query, { booking_token: bookingToken })).booking_options, airlineNames),
+    outbound: (query) => readFlights(call(query)),
+    returns: (query, departureToken) =>
+      readFlights(call(query, { departure_token: departureToken })),
+    sellers: (query, bookingToken, airlineNames) =>
+      toSellers((call(query, { booking_token: bookingToken })).booking_options, airlineNames),
   };
 }

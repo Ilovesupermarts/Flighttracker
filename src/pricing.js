@@ -1,4 +1,4 @@
-// Pricing and filtering rules. Used by both the server (tracked trips) and the
+// Pricing and filtering rules. Used both on Google (tracked trips) and in the
 // browser (search results), so a price is always worked out the same way.
 // A seller is { name, kind }, where kind is 'airline' or 'trip' (Trip.com).
 
@@ -124,3 +124,17 @@ export function sellerAllowed(seller, filters = {}) {
 export const airlineNames = (...flights) => [
   ...new Set(flights.filter(Boolean).flatMap((f) => f.segments.map((s) => s.airline))),
 ];
+
+const thousands = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
+
+export function money(value, currency) {
+  const [whole, cents] = Math.abs(value).toFixed(2).split('.');
+  return `${value < 0 ? '−' : ''}${currency} ${thousands(whole)}${cents === '00' ? '' : `.${cents}`}`;
+}
+
+// Spells out how a final price was reached.
+export const howPriced = (best, currency) => [
+  `Fare ${money(best.cash, currency)}`,
+  best.code && `code ${best.code} −${money(best.codeOff, currency)}`,
+  best.miles > 0 && `${thousands(best.miles)} miles −${money(best.milesOff, currency)}`,
+].filter(Boolean).join(', ');

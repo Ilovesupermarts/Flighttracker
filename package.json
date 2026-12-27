@@ -1,18 +1,18 @@
 {
   "name": "flighttracker",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Private flight price tracker for airline websites and Trip.com, with Cathay miles and discount codes applied",
   "type": "module",
   "engines": {
-    "node": ">=22.19.0"
+    "node": ">=20"
   },
   "scripts": {
-    "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
-    "test": "node --test test/pricing.test.js test/site.test.js"
+    "build": "node build.js",
+    "preview": "node build.js && node test/preview.js",
+    "test": "node build.js && node --test test/pricing.test.js test/google.test.js"
   },
   "devDependencies": {
-    "wrangler": "^4.177.0"
+    "esbuild": "^0.28.2"
   }
 }

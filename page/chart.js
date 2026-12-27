@@ -59,7 +59,6 @@ export function priceChart(points, { target, money, day }) {
     if (target) {
       svg.append(
         el('line', { x1: M.left, x2: width - M.right, y1: y(target), y2: y(target), stroke: 'var(--ink-2)', 'stroke-width': 1.5, 'stroke-dasharray': '6 4' }),
-        el('text', { x: M.left + 6, y: y(target) - 6 }, `Target ${money(target)}`),
       );
     }
     svg.append(
@@ -70,6 +69,8 @@ export function priceChart(points, { target, money, day }) {
       el('circle', { cx: x(last.at), cy: y(last.value), r: 5, fill: 'var(--series)', stroke: 'var(--surface)', 'stroke-width': 2 }),
       el('text', { class: 'end', x: x(last.at) + 10, y: y(last.value) + 4 }, last.value.toLocaleString()),
     );
+    // Drawn last with an outline, so the price line can't run through the words.
+    if (target) svg.append(el('text', { class: 'over', x: M.left + 6, y: y(target) - 6 }, `Target ${money(target)}`));
     const hair = el('line', { y1: M.top, y2: HEIGHT - M.bottom, stroke: 'var(--control)', visibility: 'hidden' });
     const dot = el('circle', { r: 5, fill: 'var(--series)', stroke: 'var(--surface)', 'stroke-width': 2, visibility: 'hidden' });
     svg.append(hair, dot);

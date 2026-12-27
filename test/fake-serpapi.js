@@ -1,8 +1,5 @@
 // A stand-in for SerpApi with invented flights and prices, for tests only.
-// Follows SerpApi's documented response shape. Run it by hand with:
-//   node test/fake-serpapi.js
-import { createServer } from 'node:http';
-import { pathToFileURL } from 'node:url';
+// Follows SerpApi's documented response shape.
 
 const seg = (number, airline, from, to, depart, arrive, extra = {}) => ({
   flight_number: number, airline,
@@ -70,29 +67,20 @@ export function sellers(token, cut = 0) {
   return { booking_options: lists[id] ?? [] };
 }
 
+// Answers one request, given its address. `control` changes what comes back:
+// cut lowers every price, failWith replaces the answer, and during runs mid-request.
 export function fakeSerpApi() {
-  const calls = [];
-  const control = { calls, cut: 0, failWith: null, delay: 0 };
-  const server = createServer(async (req, res) => {
-    if (control.delay) await new Promise((r) => setTimeout(r, control.delay));
-    const q = new URL(req.url, 'http://x').searchParams;
-    calls.push(Object.fromEntries(q));
-    const reply = (status, body) => {
-      res.writeHead(status, { 'content-type': 'application/json' });
-      res.end(JSON.stringify(body));
-    };
-    if (control.failWith) return reply(...control.failWith);
-    if (q.get('booking_token')) return reply(200, sellers(q.get('booking_token'), control.cut));
-    if (q.get('departure_token')) return reply(200, returns(q));
-    return reply(200, outbound(q));
-  });
-  return { server, control };
-}
-
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { server } = fakeSerpApi();
-  const port = Number(process.env.PORT) || 4000;
-  server.listen(port, '127.0.0.1', () => {
-    console.log(`Invented prices on http://127.0.0.1:${port}`);
-  });
+  const control = { calls: [], cut: 0, failWith: null, during: null };
+  const answer = (address) => {
+    const url = new URL(address);
+    if (`${url.origin}${url.pathname}` !== 'https://serpapi.com/search.json') throw new Error(`Unexpected address ${address}`);
+    const q = url.searchParams;
+    control.calls.push(Object.fromEntries(q));
+    control.during?.();
+    if (control.failWith) return control.failWith;
+    if (q.get('booking_token')) return [200, sellers(q.get('booking_token'), control.cut)];
+    if (q.get('departure_token')) return [200, returns(q)];
+    return [200, outbound(q)];
+  };
+  return { answer, control };
 }

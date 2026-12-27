@@ -1,8 +1,8 @@
 import {
-  MIN_MILES, TIME_BANDS, airlineNames, finalPrice, nameKey, passesFilters, sellerAllowed, timeBand,
-} from '/pricing.js';
-import { MARKETS, PLACES, airlineSite, toAirports } from '/places.js';
-import { priceChart } from '/chart.js';
+  MIN_MILES, TIME_BANDS, airlineNames, finalPrice, howPriced, money, nameKey, passesFilters, sellerAllowed, timeBand,
+} from '../src/pricing.js';
+import { MARKETS, PLACES, airlineSite, toAirports } from './places.js';
+import { priceChart } from './chart.js';
 
 const BATCH = 3; // Flights priced at a time. Each one uses up API searches.
 const $ = (id) => document.getElementById(id);
@@ -24,20 +24,6 @@ function h(tag, props = {}, ...children) {
   return node;
 }
 
-const saved = {
-  get(key, fallback) {
-    try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
-  },
-  set(key, value) {
-    try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* Private browsing. */ }
-  },
-};
-
-const money = (value, currency) =>
-  new Intl.NumberFormat('en', {
-    style: 'currency', currency, currencyDisplay: 'code',
-    minimumFractionDigits: 0, maximumFractionDigits: 2,
-  }).format(value).replace(/\u00a0/g, ' ');
 const shortDate = (value) =>
   new Date(typeof value === 'string' ? `${value.slice(0, 10)}T12:00` : value)
     .toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
@@ -48,27 +34,20 @@ const duration = (min) => (min == null ? '' : `${Math.floor(min / 60)}h ${pad(mi
 
 let state = { hasKey: false, cap: 250, used: 0, offers: [], trips: [] };
 let search = null; // { id, at, query, label, flights: [{ flight, status, sellers, back, exact, ... }] }
-let filters = {
-  hiddenAirlines: saved.get('hiddenAirlines', []),
-  hiddenTimes: [], hiddenSellers: [], maxStops: null,
-};
+let filters = { hiddenAirlines: [], hiddenTimes: [], hiddenSellers: [], maxStops: null };
+let prefs = { form: {}, milesRates: {}, hiddenAirlines: [] };
 
-async function api(method, path, body) {
-  let res;
-  try {
-    res = await fetch(path, {
-      method,
-      headers: method === 'GET' ? {} : { 'content-type': 'application/json' },
-      body: method === 'GET' ? undefined : JSON.stringify(body ?? {}),
-    });
-  } catch {
-    throw new Error("Couldn't reach Flighttracker. Check your connection and try again.");
-  }
-  const data = await res.json().catch(() => ({ error: 'Flighttracker is unavailable. Try again in a minute.' }));
-  if (res.status === 401 && path !== '/api/login') showView(false);
-  if (!res.ok) throw new Error(data.error);
-  return data;
-}
+// Google passes the request to the api function in Code.gs and hands back text.
+const api = (name, body = {}) => new Promise((resolve, reject) => {
+  google.script.run
+    .withSuccessHandler((text) => {
+      const reply = JSON.parse(text);
+      if (reply.error) reject(new Error(reply.error));
+      else resolve(reply);
+    })
+    .withFailureHandler(() => reject(new Error("Couldn't reach Google. Check your connection, then reload the page.")))
+    .api(name, JSON.stringify(body));
+});
 
 function notify(message) {
   $('notice').textContent = message ?? '';
@@ -76,15 +55,19 @@ function notify(message) {
   if (message) $('notice').scrollIntoView({ block: 'nearest' });
 }
 
-async function attempt(work) {
+// Google takes a second or two to answer, so the button pressed is off meanwhile.
+async function attempt(work, button = null) {
   notify(null);
-  try { return await work(); } catch (err) { notify(err.message); return null; }
+  if (button) button.disabled = true;
+  try { return await work(); } catch (err) { notify(err.message); return null; } finally {
+    if (button) button.disabled = false;
+  }
 }
 
 /* ---------- Search form ---------- */
 
 const marketFor = (currency) => MARKETS.find((m) => m.currency === currency);
-const milesRate = (currency) => saved.get('milesRates', {})[currency] ?? marketFor(currency).per1000;
+const milesRate = (currency) => prefs.milesRates[currency] ?? marketFor(currency).per1000;
 // Rates belong to a currency, and the form may have moved on since the search.
 const milesFor = (currency) => ({
   balance: Number($('miles').value) || 0,
@@ -100,12 +83,12 @@ function setupForm() {
 
   const region = (navigator.language.split('-')[1] ?? '').toLowerCase();
   const home = MARKETS.find((m) => m.country === region) ?? MARKETS[0];
-  const last = saved.get('form', {});
+  const last = prefs.form;
   for (const id of ['from', 'to', 'depart', 'return', 'adults', 'cabin', 'miles']) {
     if (last[id]) $(id).value = last[id];
   }
-  $('country').value = last.country ?? home.country;
-  $('currency').value = last.currency ?? home.currency;
+  $('country').value = last.country || home.country;
+  $('currency').value = last.currency || home.currency;
   document.querySelector('#offer-form [name=currency]').value = $('currency').value;
   $('depart').min = $('return').min = today();
   if ($('depart').value < today()) $('depart').value = $('return').value = '';
@@ -128,7 +111,8 @@ function showMilesNote() {
 
 function rememberForm() {
   const ids = ['from', 'to', 'depart', 'return', 'adults', 'cabin', 'miles', 'country', 'currency'];
-  saved.set('form', Object.fromEntries(ids.map((id) => [id, $(id).value])));
+  prefs.form = Object.fromEntries(ids.map((id) => [id, $(id).value]));
+  remember();
 }
 
 function readForm() {
@@ -154,7 +138,7 @@ async function runSearch() {
   $('go').disabled = true;
   $('go').textContent = 'Searching…';
   try {
-    const found = await api('POST', '/api/search', { query, miles: milesFor(query.currency) });
+    const found = await api('search', { query, miles: milesFor(query.currency) });
     state.used = found.used;
     search = {
       id: Symbol('search'), at: Date.now(), query,
@@ -178,13 +162,23 @@ function showResults() {
   renderFlights();
 }
 
-// Phones often reload a page after a visit to another site, so the last search
-// is kept. It saves paying for the same search twice.
-const remember = () => saved.set('lastSearch', { ...search, id: undefined });
+// Phones often reload a page after a visit to another site, so the last search is
+// kept with your Google account. It saves paying for the same search twice.
+let saveTimer = null;
+let saving = Promise.resolve();
+function saveNow() {
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  // One at a time, so an older save can't land last. A failure only costs a repeat.
+  saving = saving.then(() => api('remember', { prefs, last: search })).catch(() => {});
+}
+function remember() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveNow, 1000);
+}
 
-function restoreSearch() {
-  const last = saved.get('lastSearch', null);
-  if (!last?.flights || Date.now() - last.at > 24 * 3_600_000 || last.query.depart < today()) return;
+function restoreSearch(last) {
+  if (!last?.flights || last.query.depart < today()) return;
   for (const entry of last.flights) if (entry.status === 'checking') entry.status = 'unchecked';
   search = { ...last, id: Symbol('search') };
   showResults();
@@ -228,7 +222,7 @@ async function priceEntry(entry, back = null) {
   Object.assign(entry, { status: 'checking', error: null });
   renderFlights();
   try {
-    const got = await api('POST', '/api/price', { query, flight: entry.flight, filters, returnFlight: back });
+    const got = await api('price', { query, flight: entry.flight, filters, returnFlight: back });
     if (search.id !== id) return;
     state.used = got.used;
     Object.assign(entry, { status: 'checked', sellers: got.sellers, back: got.back });
@@ -261,7 +255,8 @@ function renderFilters() {
   const isHidden = (code) => filters.hiddenAirlines.some((a) => a.code === code);
   const setAirlines = (list) => {
     filters.hiddenAirlines = list;
-    saved.set('hiddenAirlines', list);
+    prefs.hiddenAirlines = list;
+    remember();
   };
 
   const stops = [[null, 'Any'], [1, 'Up to 1'], [0, 'Nonstop only']];
@@ -454,7 +449,7 @@ function openTrackForm() {
       h('label', { class: 'field' }, 'Check', every),
       h('label', { class: 'field' }, 'Flights to price each time', depth),
       h('label', { class: 'field' }, `Target price in ${currency}`, target)),
-    h('p', { class: 'hint' }, 'Uses the filters and miles you have set now.'),
+    h('p', { class: 'hint' }, "Uses the filters and miles you have set now. You'll get an email when the price reaches your target."),
     usage,
     h('div', { class: 'actions' },
       h('button', { class: 'primary' }, 'Start tracking'),
@@ -462,28 +457,49 @@ function openTrackForm() {
   $('track-form').onsubmit = (e) => {
     e.preventDefault();
     attempt(async () => {
-      setState(await api('POST', '/api/trips', {
+      const next = await api('addTrip', {
         query: search.query, filters, miles: milesFor(search.query.currency), label: search.label,
         target: target.value, depth: depth.value, everyDays: every.value,
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      }));
+      });
       $('track-form').hidden = true;
-      location.hash = '#tracked';
-    });
+      setState(next);
+      showView('tracked');
+      await checkNow(next.added);
+    }, e.submitter);
   };
   $('track-form').hidden = false;
   every.focus();
 }
 
-function priceMeaning(best, currency) {
-  const parts = [`Fare ${money(best.cash, currency)}`];
-  if (best.code) parts.push(`code ${best.code} −${money(best.codeOff, currency)}`);
-  if (best.miles) parts.push(`${best.miles.toLocaleString()} miles −${money(best.milesOff, currency)}`);
-  return parts.join(', ');
+// Prices one trip now. Google keeps the page waiting until it finishes.
+const checking = new Set();
+async function checkNow(id) {
+  checking.add(id);
+  renderTrips();
+  try {
+    const next = await api('checkTrip', { id });
+    checking.delete(id);
+    setState(next);
+  } finally {
+    if (checking.delete(id)) renderTrips();
+  }
+}
+
+// Asks once more before deleting. Pop-up questions can be blocked inside Google's page.
+function stopButton(trip) {
+  let sure = false;
+  return h('button', { type: 'button', class: 'quiet', onclick: ({ target }) => {
+    if (sure) return attempt(async () => setState(await api('removeTrip', { id: trip.id })), target);
+    sure = true;
+    target.textContent = 'Delete this trip and its history?';
+    return null;
+  } }, 'Stop tracking');
 }
 
 function tripCard(trip) {
   const { query, history } = trip;
+  const busy = trip.pending || checking.has(trip.id);
   const priced = history.filter((e) => e.best);
   const latest = history.at(-1);
   const best = latest?.best;
@@ -499,30 +515,28 @@ function tripCard(trip) {
         trip.filters.hiddenAirlines.length > 0 && `${plural(trip.filters.hiddenAirlines.length, 'airline')} hidden`,
       ].filter(Boolean).join(', '))),
     h('div', { class: 'actions' },
-      h('button', { type: 'button', class: 'secondary', disabled: trip.pending || trip.ended, onclick: () => attempt(async () => setState(await api('POST', `/api/trips/check?id=${trip.id}`))) },
-        trip.pending && !trip.ended ? 'Checking…' : `Check now (${plural(perCheck(trip.depth, query.return), 'search', 'searches')})`),
-      h('button', { type: 'button', class: 'quiet', onclick: () => {
-        if (confirm(`Stop tracking ${trip.label} and delete its price history?`)) {
-          attempt(async () => setState(await api('DELETE', `/api/trips?id=${trip.id}`)));
-        }
-      } }, 'Stop tracking'))));
+      h('button', { type: 'button', class: 'secondary', disabled: busy || trip.ended, onclick: () => attempt(() => checkNow(trip.id)) },
+        busy ? 'Checking…' : `Check now (${plural(perCheck(trip.depth, query.return), 'search', 'searches')})`),
+      stopButton(trip))));
 
   if (trip.ended) card.append(h('p', { class: 'muted' }, 'This trip has departed, so checks have stopped.'));
-  if (trip.lastError) card.append(h('p', { class: 'failed' }, `Last check failed: ${trip.lastError}`));
+  if (trip.lastError && !busy) card.append(h('p', { class: 'failed' }, `Last check failed: ${trip.lastError}`));
 
   if (best) {
     const change = previous ? best.final - previous.final : 0;
     card.append(h('div', {},
       h('p', { class: 'now' }, cash(best.final)),
       h('p', {}, `${best.seller}, ${best.numbers.join(' and ')}`),
-      h('p', { class: 'muted' }, priceMeaning(best, query.currency)),
+      h('p', { class: 'muted' }, howPriced(best, query.currency)),
       previous && h('p', { class: 'muted' }, change === 0 ? 'Same as the last check.' : `${change < 0 ? 'Down' : 'Up'} ${cash(Math.abs(change))} since the last check.`),
       trip.target > 0 && h('p', { class: best.final <= trip.target ? 'met' : 'muted' },
-        best.final <= trip.target ? `✓ At or below your ${cash(trip.target)} target` : `${cash(best.final - trip.target)} above your ${cash(trip.target)} target`)));
+        best.final <= trip.target ? `✓ At or below your ${cash(trip.target)} target` : `${cash(best.final - trip.target)} above your ${cash(trip.target)} target`),
+      trip.emailed && h('p', { class: 'muted' }, `Emailed you at ${cash(trip.emailed.price)} on ${shortDate(trip.emailed.at)}.`),
+      trip.emailFailed && h('p', { class: 'failed' }, "Your target was reached, but Google couldn't send the email.")));
   } else if (latest) {
     card.append(h('p', {}, 'The last check found no airline-direct or Trip.com price that fits your filters.'));
-  } else if (!trip.lastError) {
-    card.append(h('p', { class: 'muted' }, 'Running the first check. This can take a minute.'));
+  } else if (busy || !trip.lastError) {
+    card.append(h('p', { class: 'muted' }, busy ? 'Running the first check. This can take a minute.' : 'The first check will run within the hour.'));
   }
 
   if (priced.length > 1) {
@@ -538,7 +552,7 @@ function tripCard(trip) {
           h('td', {}, shortDate(e.at)),
           h('td', { class: 'num' }, e.best ? cash(e.best.final) : 'None found'),
           h('td', {}, e.best?.seller ?? ''),
-          h('td', {}, e.best ? priceMeaning(e.best, query.currency) : ''))))))));
+          h('td', {}, e.best ? howPriced(e.best, query.currency) : ''))))))));
   }
   return card;
 }
@@ -564,7 +578,7 @@ function renderOffers() {
         h('td', {}, o.seller === 'trip.com' ? 'Trip.com' : o.seller),
         h('td', {}, offerTerms(o)),
         h('td', {}, o.expires < today() ? `Expired ${longDate(o.expires)}` : longDate(o.expires)),
-        h('td', {}, h('button', { type: 'button', class: 'quiet', 'aria-label': `Remove ${o.code}`, onclick: () => attempt(async () => setState(await api('DELETE', `/api/offers?id=${o.id}`))) }, 'Remove')))))))
+        h('td', {}, h('button', { type: 'button', class: 'quiet', 'aria-label': `Remove ${o.code}`, onclick: (e) => attempt(async () => setState(await api('removeOffer', { id: o.id })), e.target) }, 'Remove')))))))
     : h('p', {}, 'No codes yet, so prices show the fare without any code.'));
 }
 
@@ -574,52 +588,63 @@ function renderSettings() {
   $('usage').textContent = `Flighttracker has used ${plural(state.used, 'search', 'searches')} this month. It stops at the limit you set here.`;
 }
 
+function renderTrips() {
+  $('trips').replaceChildren(...(state.trips.length
+    ? state.trips.map(tripCard)
+    : [h('p', {}, 'Nothing tracked yet. Search for a flight, then choose Track this trip.')]));
+}
+
 let poll;
 function setState(next) {
   // Redrawing results would interrupt typing, so do it only when prices can change.
   const codesChanged = JSON.stringify(next.offers) !== JSON.stringify(state.offers);
   state = next;
-  $('trips').replaceChildren(...(state.trips.length
-    ? state.trips.map(tripCard)
-    : [h('p', {}, 'Nothing tracked yet. ', h('a', { href: '#search' }, 'Search for a flight'), ', then choose Track this trip.')]));
+  renderTrips();
   renderOffers();
   renderSettings();
   if (codesChanged) renderFlights();
+  // Checks started elsewhere, such as the hourly ones, finish on their own.
   clearTimeout(poll);
-  if (state.trips.some((t) => t.pending && !t.ended)) {
+  if (state.trips.some((t) => t.pending && !checking.has(t.id))) {
     poll = setTimeout(async () => {
-      try { setState(await api('GET', '/api/state')); } catch (err) { notify(err.message); }
-    }, 2000);
+      try { setState(await api('state')); } catch (err) { notify(err.message); }
+    }, 5000);
   }
 }
 
-let signedIn = false;
-function showView(allowed = signedIn) {
-  signedIn = allowed;
-  const views = ['search', 'tracked', 'codes', 'settings'];
-  const wanted = location.hash.slice(1);
-  const id = !signedIn ? 'login' : views.includes(wanted) ? wanted : 'search';
-  for (const v of ['login', ...views]) $(v).hidden = v !== id;
-  $('nav').hidden = !signedIn;
-  for (const a of document.querySelectorAll('nav a')) {
-    if (a.hash === `#${id}`) a.setAttribute('aria-current', 'page');
-    else a.removeAttribute('aria-current');
+function showView(name) {
+  for (const button of document.querySelectorAll('nav button')) {
+    const current = button.dataset.view === name;
+    $(button.dataset.view).hidden = !current;
+    if (current) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
   }
   scrollTo(0, 0);
 }
 
 async function start() {
-  const next = await api('GET', '/api/state');
-  showView(true);
-  setState(next);
-  if (!search) restoreSearch();
+  try {
+    const { prefs: kept, last, ...next } = await api('start');
+    if (kept) {
+      prefs = kept;
+      filters.hiddenAirlines = kept.hiddenAirlines;
+    }
+    setupForm();
+    setState(next);
+    $('nav').hidden = false;
+    showView('search');
+    restoreSearch(last);
+  } catch (err) {
+    notify(err.message);
+  } finally {
+    $('loading').hidden = true;
+  }
 }
 
 /* ---------- Start ---------- */
 
 const AIRLINES = ['Air China', 'Air France', 'AirAsia', 'All Nippon Airways', 'British Airways', 'Cathay Pacific', 'China Airlines', 'China Eastern', 'Emirates', 'Etihad', 'EVA Air', 'Finnair', 'Hong Kong Airlines', 'Hong Kong Express', 'Japan Airlines', 'Jetstar', 'KLM', 'Korean Air', 'Lufthansa', 'Malaysia Airlines', 'Qantas', 'Qatar Airways', 'Scoot', 'Singapore Airlines', 'Thai Airways', 'Turkish Airlines', 'United', 'Vietnam Airlines'];
 
-setupForm();
 $('airlines').append(...AIRLINES.map((value) => h('option', { value })));
 $('sellers').append(...['Trip.com', ...AIRLINES].map((value) => h('option', { value })));
 
@@ -633,7 +658,8 @@ $('country').addEventListener('change', () => {
 $('currency').addEventListener('change', showMilesRate);
 $('miles').addEventListener('input', () => { showMilesNote(); rememberForm(); renderFlights(); });
 $('per1000').addEventListener('input', () => {
-  saved.set('milesRates', { ...saved.get('milesRates', {}), [$('currency').value]: Number($('per1000').value) || 0 });
+  prefs.milesRates[$('currency').value] = Number($('per1000').value) || 0;
+  remember();
   renderFlights();
 });
 $('more').addEventListener('click', () => priceNext());
@@ -643,34 +669,22 @@ $('offer-form').addEventListener('submit', (e) => {
   e.preventDefault();
   const form = e.target;
   attempt(async () => {
-    setState(await api('POST', '/api/offers', { ...Object.fromEntries(new FormData(form)), withMiles: form.withMiles.checked }));
+    setState(await api('addOffer', { ...Object.fromEntries(new FormData(form)), withMiles: form.withMiles.checked }));
     for (const name of ['code', 'value', 'expires', 'minSpend', 'maxDiscount', 'onlyAirline']) form[name].value = '';
     form.withMiles.checked = false;
-  });
+  }, e.submitter);
 });
 $('settings-form').addEventListener('submit', (e) => {
   e.preventDefault();
   attempt(async () => {
-    setState(await api('POST', '/api/settings', { apiKey: $('api-key').value, cap: $('cap').value }));
+    setState(await api('settings', { apiKey: $('api-key').value, cap: $('cap').value }));
     $('api-key').value = '';
     $('usage').textContent = `Saved. ${$('usage').textContent}`;
-  });
+  }, e.submitter);
 });
-addEventListener('hashchange', () => { notify(null); showView(); });
+for (const button of document.querySelectorAll('nav button')) {
+  button.addEventListener('click', () => { notify(null); showView(button.dataset.view); });
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && saveTimer) saveNow(); });
 
-$('login-form').addEventListener('submit', (e) => {
-  e.preventDefault();
-  attempt(async () => {
-    await api('POST', '/api/login', { password: $('password').value });
-    $('password').value = '';
-    await start();
-  });
-});
-$('logout').addEventListener('click', () => attempt(async () => {
-  await api('POST', '/api/logout');
-  localStorage.clear();
-  location.reload();
-}));
-
-// Not being signed in yet is expected on a first visit, so it isn't an error.
-start().catch((err) => { if (err.message !== 'Sign in first.') { showView(false); notify(err.message); } });
+start();
