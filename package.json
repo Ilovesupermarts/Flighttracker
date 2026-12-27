@@ -1,0 +1,12 @@
+{
+  "name": "flighttracker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Flight price tracker for airline-direct and Trip.com fares, with Cathay miles and discount codes applied",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/pricing.test.js test/server.test.js"
+  }
+}

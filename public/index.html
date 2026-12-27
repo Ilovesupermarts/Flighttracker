@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flighttracker</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top">
+  <h1>Flighttracker</h1>
+  <nav aria-label="Main">
+    <a href="#search">Search</a>
+    <a href="#tracked">Tracked trips</a>
+    <a href="#codes">Discount codes</a>
+    <a href="#settings">Settings</a>
+  </nav>
+</header>
+
+<main>
+  <p id="notice" class="notice" role="alert" hidden></p>
+
+  <section id="search" class="view">
+    <form id="search-form" class="panel" novalidate>
+      <div class="route">
+        <label class="field">From
+          <input id="from" list="places" autocomplete="off" placeholder="City or airport code">
+        </label>
+        <button type="button" id="swap" class="quiet" aria-label="Swap From and To">⇄</button>
+        <label class="field">To
+          <input id="to" list="places" autocomplete="off" placeholder="City or airport code">
+        </label>
+        <label class="field">Depart <input id="depart" type="date"></label>
+        <label class="field">Return, if any <input id="return" type="date"></label>
+      </div>
+      <div class="details">
+        <label class="field">Travellers <input id="adults" type="number" min="1" max="9" value="1"></label>
+        <label class="field">Cabin
+          <select id="cabin">
+            <option value="economy">Economy</option>
+            <option value="premium">Premium economy</option>
+            <option value="business">Business</option>
+            <option value="first">First</option>
+          </select>
+        </label>
+        <label class="field">Buying from <select id="country"></select></label>
+        <label class="field">Currency <select id="currency"></select></label>
+        <label class="field">Cathay miles to use
+          <input id="miles" type="number" min="0" step="1000" placeholder="0" inputmode="numeric">
+        </label>
+        <label class="field">1,000 miles take off
+          <span class="unit"><input id="per1000" type="number" min="0" step="any" inputmode="decimal" aria-describedby="miles-note"><span id="per1000-unit"></span></span>
+        </label>
+      </div>
+      <p id="miles-note" class="hint"></p>
+      <button class="primary" id="go">Search flights</button>
+    </form>
+    <datalist id="places"></datalist>
+
+    <div id="results" class="results" hidden>
+      <details class="filters" id="filters" open>
+        <summary>Filters</summary>
+        <div id="filter-body"></div>
+      </details>
+      <div>
+        <div class="results-head">
+          <p id="summary" aria-live="polite"></p>
+          <button type="button" id="track" class="secondary">Track this trip</button>
+        </div>
+        <form id="track-form" class="panel" hidden></form>
+        <ol id="flights" class="flights"></ol>
+        <button type="button" id="more" class="secondary" hidden></button>
+      </div>
+    </div>
+  </section>
+
+  <section id="tracked" class="view" hidden>
+    <h2>Tracked trips</h2>
+    <p class="hint">Trips are checked while Flighttracker is running on your computer. A missed check runs the next time you start it.</p>
+    <div id="trips"></div>
+  </section>
+
+  <section id="codes" class="view" hidden>
+    <h2>Discount codes</h2>
+    <p class="hint">Add codes you can use without a particular bank card. Each price then uses whichever single code saves the most, until it expires.</p>
+    <p class="hint">Look for current codes on <a href="https://www.trip.com/hot/flight-deals/" target="_blank" rel="noopener noreferrer">Trip.com's flight deals page</a> and each airline's own offers page. Sale fares need no code, so they're already in the prices shown.</p>
+    <div id="offer-list"></div>
+    <form id="offer-form" class="panel" novalidate>
+      <h3>Add a code</h3>
+      <div class="details">
+        <label class="field">Code <input name="code" autocomplete="off"></label>
+        <label class="field">Works on
+          <input name="seller" list="sellers" autocomplete="off" placeholder="Trip.com or an airline">
+        </label>
+        <label class="field">Takes off
+          <span class="unit"><input name="value" type="number" min="0" step="any" inputmode="decimal">
+          <select name="type" aria-label="Percent or amount"><option value="percent">%</option><option value="fixed">amount</option></select></span>
+        </label>
+        <label class="field">Expires <input name="expires" type="date"></label>
+        <label class="field">Minimum spend, if any <input name="minSpend" type="number" min="0" step="any" inputmode="decimal"></label>
+        <label class="field">Most it can take off, if capped <input name="maxDiscount" type="number" min="0" step="any" inputmode="decimal"></label>
+        <label class="field">Currency of these amounts <select name="currency"></select></label>
+        <label class="field">Only for flights on, if limited <input name="onlyAirline" list="airlines" autocomplete="off" placeholder="Any airline"></label>
+      </div>
+      <label class="check"><input type="checkbox" name="withMiles"> Can be combined with Cathay miles</label>
+      <button class="primary">Add code</button>
+    </form>
+    <datalist id="sellers"></datalist>
+    <datalist id="airlines"></datalist>
+  </section>
+
+  <section id="settings" class="view" hidden>
+    <h2>Settings</h2>
+    <form id="settings-form" class="panel" novalidate>
+      <label class="field">SerpApi key
+        <input id="api-key" type="password" autocomplete="off">
+      </label>
+      <p class="hint">Prices come from Google Flights through SerpApi. Get a key at <a href="https://serpapi.com/" target="_blank" rel="noopener noreferrer">serpapi.com</a>. It's saved only on this computer.</p>
+      <label class="field">Most searches to use each month
+        <input id="cap" type="number" min="1" step="1">
+      </label>
+      <p class="hint" id="usage"></p>
+      <button class="primary">Save settings</button>
+    </form>
+  </section>
+</main>
+<script type="module" src="/app.js"></script>
+</body>
+</html>
