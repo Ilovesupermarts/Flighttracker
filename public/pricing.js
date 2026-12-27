@@ -1,5 +1,6 @@
-// Pricing and filtering rules. Loaded by both the server (tracked trips) and
-// the browser (search results), so a price is always worked out the same way.
+// Pricing and filtering rules. Used by both the server (tracked trips) and the
+// browser (search results), so a price is always worked out the same way.
+// A seller is { name, kind }, where kind is 'airline' or 'trip' (Trip.com).
 
 export const MIN_MILES = 5000; // Cathay's minimum per Miles Plus Cash ticket booking
 
@@ -11,13 +12,6 @@ export function nameKey(name = '') {
     .toLowerCase()
     .replace(/\s+(airways|airlines|air lines)\s*$/, '')
     .replace(/[^\p{L}\p{N}]/gu, '');
-}
-
-// Returns 'trip', 'airline', or null for a site that should never be shown.
-export function sellerKind(name, flaggedAsAirline, flightAirlineNames = []) {
-  if (/^trip\.com\b/i.test(String(name).trim())) return 'trip';
-  if (flaggedAsAirline === true) return 'airline';
-  return flightAirlineNames.some((a) => nameKey(a) === nameKey(name)) ? 'airline' : null;
 }
 
 export const isCathay = (seller) =>
@@ -112,10 +106,10 @@ export function passesFilters(flight, filters = {}, { ignoreTimes = false } = {}
   return true;
 }
 
-export function sellerAllowed(seller, filters = {}) {
-  if (filters.hiddenSellers?.includes(seller.kind)) return false;
-  // Hiding an airline also hides its website as a place to buy.
-  return !(filters.hiddenAirlines ?? []).some(
-    (h) => seller.kind === 'airline' && nameKey(h.name) === nameKey(seller.name),
-  );
-}
+// Hiding an airline also hides fares sold by it on partner flights.
+export const sellerAllowed = (seller, { hiddenAirlines = [] } = {}) =>
+  !hiddenAirlines.some((h) => nameKey(h.name) === nameKey(seller.name));
+
+export const airlineNames = (...flights) => [
+  ...new Set(flights.filter(Boolean).flatMap((f) => f.segments.map((s) => s.airline))),
+];
